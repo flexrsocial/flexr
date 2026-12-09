@@ -100,6 +100,20 @@ GYM_OHNE_ADRESSE = "Anderes Studio"
 
 
 @pytest.fixture(autouse=True)
+def endgueltige_loeschung_ohne_r2(monkeypatch):
+    """Die Tests haben keinen erreichbaren Storage (S3_ENDPOINT_URL zeigt auf
+    Port 9). Die endgültige Kontolöschung bricht seit 09.12.2026 ab, wenn sie
+    den Storage nicht nachweislich leeren kann - hier gilt er deshalb als leer
+    und jedes Löschen als bestätigt. Wer den echten Weg prüft, setzt die
+    beiden Funktionen selbst (test_endgueltige_loeschung_storage.py) oder
+    ersetzt sie durch eine Attrappe, die mitschreibt."""
+    from app import cleanup
+
+    monkeypatch.setattr(cleanup, "list_object_keys_strict", lambda prefix: [])
+    monkeypatch.setattr(cleanup, "_objekte_loeschen_verifiziert", lambda keys: [])
+
+
+@pytest.fixture(autouse=True)
 def reset_database():
     # gym_geo cacht die Studio-Tabelle kurz (siehe app/gym_geo.py) - über
     # Testfälle hinweg im selben Prozess bliebe sonst der Gym-Datensatz einer

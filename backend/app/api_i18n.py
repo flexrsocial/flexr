@@ -200,6 +200,8 @@ _TEXTE: dict[str, str] = {
     "Sperrdauer muss größer als 0 sein.": "The suspension must be longer than 0.",
     "Das Stripe-Abo dieses Kontos ließ sich nicht beenden - das Konto wurde nicht gelöscht. Bitte später erneut versuchen.":
         "This account's Stripe subscription could not be ended - the account was not deleted. Please try again later.",
+    "Fotos oder Prüfaufnahmen dieses Kontos ließen sich nicht löschen - das Konto wurde nicht gelöscht. Bitte später erneut versuchen.":
+        "This account's photos or verification images could not be deleted - the account was not deleted. Please try again later.",
     # ---- Store-/Stripe-Schnittstellen (technisch, kein Nutzertext im engeren Sinn)
     "Ungültige Webhook-Signatur.": "Invalid webhook signature.",
     "Ungueltige Signatur.": "Invalid signature.",

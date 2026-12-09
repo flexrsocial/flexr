@@ -306,17 +306,27 @@ def list_object_keys(prefix: str) -> list[str]:
     Fehler werden geschluckt und leer beantwortet - ein Aufräumlauf, der nicht
     listen kann, darf den aufrufenden Vorgang nicht scheitern lassen.
     """
-    if not prefix or not settings.s3_bucket_name:
-        return []
-    keys: list[str] = []
     try:
-        for bucket in _buckets_for(prefix):
-            paginator = get_s3_client(bucket).get_paginator("list_objects_v2")
-            for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
-                keys.extend(item["Key"] for item in page.get("Contents", []))
+        return list_object_keys_strict(prefix)
     except Exception:
         logger.warning("Objekte unter %s konnten nicht aufgelistet werden", prefix)
         return []
+
+
+def list_object_keys_strict(prefix: str) -> list[str]:
+    """Wie list_object_keys, aber ein Fehler beim Auflisten wird geworfen.
+
+    Für die endgültige Kontolöschung: Dort darf "nicht auflistbar" nicht wie
+    "nichts da" aussehen - sonst verschwindet das Konto aus der Datenbank und
+    mit ihm der letzte Hinweis auf liegengebliebene Aufnahmen.
+    """
+    if not prefix or not settings.s3_bucket_name:
+        return []
+    keys: list[str] = []
+    for bucket in _buckets_for(prefix):
+        paginator = get_s3_client(bucket).get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+            keys.extend(item["Key"] for item in page.get("Contents", []))
     # Ein Schluessel kann waehrend des Uebergangs in beiden Buckets stehen.
     return list(dict.fromkeys(keys))
 

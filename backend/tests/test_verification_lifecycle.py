@@ -170,7 +170,9 @@ def test_self_deletion_removes_verification_files_immediately(client, storage_st
 
 def test_admin_deletion_removes_verification_files(client, storage_stub, monkeypatch):
     deleted: list[str] = []
-    monkeypatch.setattr("app.cleanup.delete_storage_objects", lambda keys: deleted.extend(keys))
+    monkeypatch.setattr(
+        "app.cleanup._objekte_loeschen_verifiziert", lambda keys: deleted.extend(keys) or []
+    )
 
     headers = register_raw(client, "adminloeschung@example.com")
     user_id = client.get("/api/profiles/me", headers=headers).json()["id"]
@@ -188,7 +190,9 @@ def test_admin_deletion_removes_verification_files(client, storage_stub, monkeyp
 
 def test_purge_after_grace_period_removes_verification_files(client, storage_stub, monkeypatch):
     deleted: list[str] = []
-    monkeypatch.setattr("app.cleanup.delete_storage_objects", lambda keys: deleted.extend(keys))
+    monkeypatch.setattr(
+        "app.cleanup._objekte_loeschen_verifiziert", lambda keys: deleted.extend(keys) or []
+    )
 
     headers = register_raw(client, "karenz@example.com")
     user_id = client.get("/api/profiles/me", headers=headers).json()["id"]

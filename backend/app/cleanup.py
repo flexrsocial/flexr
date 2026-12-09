@@ -34,11 +34,11 @@ from .retention import (
     FLAGGED_MESSAGE_UNMATCHED_DAYS, PUSH_NOTIFICATION_RETENTION_DAYS, PUSH_TOKEN_STALE_DAYS,
     REPORT_EVIDENCE_RETENTION_DAYS,
 )
-from .storage import _buckets_for, get_s3_client, list_object_keys
+from . import storage
+from .storage import _buckets_for, get_s3_client, list_object_keys_strict
 from .verification_service import (
     ORPHAN_RETENTION_DAYS,
     object_keys_for,
-    orphan_keys_for,
     purge_uploads,
 )
 from .timeutil import utcnow
@@ -86,24 +86,56 @@ def storage_keys_for_user(db: Session, user: User) -> list[str]:
     """Alle Storage-Objekte eines Nutzers: Profilfotos, Thumbnails,
     Verifizierungs-Selfies und noch vorhandene Ausweisaufnahmen.
 
-    Eine Stelle für alle Löschwege (Selbstlöschung, Karenzablauf,
+    Eine Stelle für alle Löschwege (Karenzablauf, Konten ohne Prüfung,
     Admin-Löschung), damit im Storage nichts verwaist zurückbleibt.
+
+    Lässt sich ein Ordner nicht auflisten, wird der Fehler geworfen: "nicht
+    auflistbar" darf beim endgültigen Löschen nicht wie "nichts da" aussehen.
     """
     keys: list[str] = []
     for photo in db.query(Photo).filter(Photo.user_id == user.id).all():
         keys.extend(storage_keys_for_photo(photo))
     for req in db.query(VerificationRequest).filter(VerificationRequest.user_id == user.id).all():
         keys.extend(object_keys_for(req))
-        # Auch angefangene Uploads, die nie eingereicht wurden (siehe
+        # Auch angefangene Ausweis-Uploads, die nie eingereicht wurden (siehe
         # verification_service.orphan_keys_for) - beim endgültigen Löschen darf
         # nichts übrig bleiben.
-        keys.extend(orphan_keys_for(req))
+        keys.extend(
+            list_object_keys_strict(f"{storage.VERIFICATION_DOCUMENT_PREFIX}{req.id}/")
+        )
+    # Selfies liegen im privaten Bucket (Altbestand: Foto-Bucket) - der Ordner
+    # unten deckt nur den Foto-Bucket ab, deshalb eigens.
+    keys.extend(list_object_keys_strict(f"users/{user.id}/verify/"))
     # Und alles, was sonst unter dem Ordner des Kontos liegt: hochgeladen, aber
     # nie als Foto gespeichert (abgebrochene Registrierung, abgewiesene Datei).
     # Bis zum 14.10.2026 blieb das öffentlich abrufbar liegen - in der
     # Produktion zehn Bilder von fünf längst gelöschten Konten.
-    keys.extend(list_object_keys(f"users/{user.id}/"))
+    keys.extend(list_object_keys_strict(f"users/{user.id}/"))
     return _unique(keys)
+
+
+def storage_endgueltig_leeren(db: Session, user: User) -> list[str]:
+    """Löscht alle Storage-Objekte eines Kontos und prüft, ob sie weg sind.
+
+    Gibt zurück, was noch liegt (bzw. nicht bestätigt werden konnte); leer
+    heißt: Das Konto darf aus der Datenbank. Bleibt etwas übrig, muss das Konto
+    stehen bleiben - nur über seine Datensätze (Fotos, Verifizierungsvorgänge)
+    sind die Aufnahmen später noch auffindbar. Bis zum 09.12.2026 wurde hier
+    "so gut es geht" gelöscht und das Konto trotzdem entfernt; Prüfaufnahmen im
+    privaten Bucket blieben dann für immer liegen.
+    """
+    try:
+        keys = storage_keys_for_user(db, user)
+    except Exception:
+        logger.exception("Storage-Objekte von Konto %s nicht auflistbar", user.id)
+        return [f"users/{user.id}/"]
+    return _objekte_loeschen_verifiziert(keys)
+
+
+def _objekte_loeschen_verifiziert(keys: list[str]) -> list[str]:
+    """Eigene Stelle, damit die Tests (ohne erreichbaren Storage) sie ersetzen
+    können, ohne storage.delete_objects_verified selbst anzufassen."""
+    return storage.delete_objects_verified(keys)
 
 
 def _unique(keys: list[str]) -> list[str]:
@@ -206,16 +238,32 @@ def purge_deleted_users(db: Session) -> int:
     if not expired:
         return 0
 
+    geloescht = 0
     for user in expired:
         # Zweiter Versuch, falls es bei der Loeschung selbst nicht geklappt
         # hat - danach gibt es kein Konto mehr, dem das Abo zuzuordnen waere.
         stripe_abo_auslaufen_lassen(user)
-        delete_storage_objects(storage_keys_for_user(db, user))
+        rest = storage_endgueltig_leeren(db, user)
+        if rest:
+            # Konto bleibt stehen, der nächste Lauf versucht es erneut;
+            # main() meldet es als Fehler (konten_mit_storage_rest).
+            logger.error(
+                "Konto %s nicht gelöscht: %d Storage-Objekte noch vorhanden", user.id, len(rest)
+            )
+            continue
         db.delete(user)  # Kaskaden räumen Fotos, Matches, Nachrichten etc. ab
+        geloescht += 1
         logger.info("Konto %s nach Ablauf der Karenzzeit endgültig gelöscht", user.id)
 
     db.commit()
-    return len(expired)
+    return geloescht
+
+
+def konten_mit_storage_rest(db: Session) -> int:
+    """Konten mit abgelaufener Karenz, die noch da sind - weil ihre
+    Storage-Objekte sich nicht (nachweislich) löschen ließen."""
+    cutoff = utcnow() - timedelta(days=GRACE_PERIOD_DAYS)
+    return db.query(User).filter(User.deleted_at.isnot(None), User.deleted_at < cutoff).count()
 
 
 # Notbremse für purge_unverified_accounts: Mehr Konten auf einmal löscht der
@@ -260,13 +308,22 @@ def purge_unverified_accounts(db: Session, now: datetime | None = None) -> int:
         )
         raise UnverifiedPurgeBlocked(len(due))
 
+    geloescht = 0
     for user in due:
         stripe_abo_auslaufen_lassen(user)
-        delete_storage_objects(storage_keys_for_user(db, user))
+        rest = storage_endgueltig_leeren(db, user)
+        if rest:
+            # Bleibt fällig - der nächste Lauf versucht es erneut.
+            logger.error(
+                "Konto %s ohne Prüfung nicht gelöscht: %d Storage-Objekte noch vorhanden",
+                user.id, len(rest),
+            )
+            continue
         db.delete(user)  # Kaskaden räumen Fotos, Vorgänge, Einwilligungen etc. ab
+        geloescht += 1
         logger.info("Konto %s ohne Prüfung nach Fristablauf endgültig gelöscht", user.id)
     db.commit()
-    return len(due)
+    return geloescht
 
 
 def purge_old_report_evidence(db: Session) -> int:
@@ -458,15 +515,20 @@ def main() -> None:
     if result["unverified_accounts"] < 0:
         print("Löschung von Konten ohne Prüfung angehalten (Notbremse) - bitte prüfen")
         raise SystemExit(1)
-    # Fehlgeschlagene Storage-Löschungen bleiben als cleanup_pending stehen und
-    # werden beim nächsten Lauf wiederholt; als Fehler melden, damit es auffällt.
+    # Fehlgeschlagene Storage-Löschungen bleiben als cleanup_pending bzw. als
+    # noch vorhandenes Konto stehen und werden beim nächsten Lauf wiederholt;
+    # als Fehler melden, damit es auffällt.
     db = SessionLocal()
     try:
         pending = db.query(VerificationRequest).filter(VerificationRequest.cleanup_pending.is_(True)).count()
+        konten = konten_mit_storage_rest(db)
     finally:
         db.close()
     if pending:
         print(f"{pending} Verifizierungsvorgänge mit fehlgeschlagener Storage-Löschung")
+    if konten:
+        print(f"{konten} Konten nach Karenzablauf nicht gelöscht - Storage-Objekte noch vorhanden")
+    if pending or konten:
         raise SystemExit(1)
 
 

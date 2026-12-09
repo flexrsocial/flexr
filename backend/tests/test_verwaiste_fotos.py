@@ -94,7 +94,7 @@ def test_notbremse_loescht_nichts(client, speicher):
 
 def test_kontoloeschung_nimmt_den_ganzen_ordner_mit(client, monkeypatch):
     uid = _konto_mit_foto(client, "ordner@example.com", "a.jpg")
-    monkeypatch.setattr(cleanup, "list_object_keys", lambda prefix: [f"{prefix}nie-gespeichert.jpg"])
+    monkeypatch.setattr(cleanup, "list_object_keys_strict", lambda prefix: [f"{prefix}nie-gespeichert.jpg"])
     db = TestingSessionLocal()
     try:
         user = db.query(User).filter(User.id == uid).one()

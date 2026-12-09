@@ -713,7 +713,7 @@ def delete_user(
     admin: AdminUser = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    from ..cleanup import delete_storage_objects, storage_keys_for_user, stripe_abo_auslaufen_lassen
+    from ..cleanup import storage_endgueltig_leeren, stripe_abo_auslaufen_lassen
 
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -727,8 +727,15 @@ def delete_user(
             "wurde nicht gelöscht. Bitte später erneut versuchen.",
         )
     # Fotos, Verifizierungs-Selfies und Ausweisaufnahmen mitnehmen - sonst
-    # bleiben sie als verwaiste Objekte im Storage liegen.
-    delete_storage_objects(storage_keys_for_user(db, user))
+    # bleiben sie als verwaiste Objekte im Storage liegen. Erst wenn das
+    # nachweislich geklappt hat, darf das Konto weg: ohne seine Datensätze
+    # fände niemand die Aufnahmen wieder.
+    if storage_endgueltig_leeren(db, user):
+        raise HTTPException(
+            502,
+            "Fotos oder Prüfaufnahmen dieses Kontos ließen sich nicht löschen - "
+            "das Konto wurde nicht gelöscht. Bitte später erneut versuchen.",
+        )
     db.delete(user)
     db.commit()
     return {"deleted": True}
