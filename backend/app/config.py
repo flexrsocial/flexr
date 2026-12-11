@@ -188,6 +188,13 @@ class Settings(BaseSettings):
     # begrenzt. Ein vergangenes Datum beendet den Boost vorzeitig.
     radius_boost_last_day: date = date(2026, 12, 31)
 
+    # Aktion "Premium nach bestandener Prüfung" (seit 11.12.2026, app/promo.py):
+    # Die ersten ``promo_premium_slots`` Konten, die freigeschaltet werden,
+    # bekommen ``promo_premium_months`` Monate Premium geschenkt; es läuft von
+    # selbst ab. 0 Plätze beendet die Aktion sofort (PROMO_PREMIUM_SLOTS=0).
+    promo_premium_slots: int = 100
+    promo_premium_months: int = 3
+
     frontend_url: str = "https://flexr.social"
 
     # ---- Restore Credentials der Android-App (restore_keys.py) -------------

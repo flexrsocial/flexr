@@ -439,3 +439,38 @@ def test_tageszugriff_doppelt_eingetragen_bleibt_eine_zeile(client):
         assert db.query(DailyAccess).filter_by(user_id=user.id).count() == 1
     finally:
         db.close()
+
+
+def test_admin_kachel_und_filter_pruefung_nie_begonnen(client):
+    """Seit 11.12.2026: wie viele Konten registriert sind, aber nie ein Selfie
+    eingereicht haben - und welche."""
+    import json
+
+    from app.models import User, VerificationRequest, VerificationStatus
+    from tests.conftest import register_raw
+
+    admin_headers, _ = create_admin(client, email="admin.nie@example.com")
+    register_user(client, "frei@example.com")               # freigeschaltet
+    register_raw(client, "nie@example.com", name="Nie")       # kein Vorgang
+    register_raw(client, "offen@example.com", name="Offen")   # nur in_progress
+    register_raw(client, "selfie@example.com", name="Selfie")  # Selfie da
+    db = TestingSessionLocal()
+    try:
+        ids = {u.email: u.id for u in db.query(User)}
+        for email, status in (("offen@example.com", VerificationStatus.in_progress),
+                              ("selfie@example.com", VerificationStatus.id_required)):
+            db.add(VerificationRequest(user_id=ids[email], status=status,
+                                       prompts=json.dumps(["x"])))
+        db.commit()
+    finally:
+        db.close()
+
+    stats = client.get("/api/admin/stats", headers=admin_headers).json()
+    assert stats["verification_not_started"] == 2
+
+    names = {u["name"] for u in client.get(
+        "/api/admin/users?verification_not_started=true", headers=admin_headers).json()}
+    assert names == {"Nie", "Offen"}
+    rest = {u["email"] for u in client.get(
+        "/api/admin/users?verification_not_started=false", headers=admin_headers).json()}
+    assert "selfie@example.com" in rest and "nie@example.com" not in rest

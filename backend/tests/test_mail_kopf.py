@@ -46,6 +46,13 @@ FAELLE = {
     "verifreq": lambda l: mailer.send_verification_required("a@b.c", "Anna", l),
     "verifremind": lambda l: mailer.send_verification_reminder("a@b.c", "Anna", "document", 2, l),
     "verifremind2": lambda l: mailer.send_id_second_reminder("a@b.c", "Anna", 2, l),
+    "nudge1": lambda l: mailer.send_verification_nudge("a@b.c", "Anna", 1, 0, l),
+    "nudge2": lambda l: mailer.send_verification_nudge("a@b.c", "Anna", 2, 0, l),
+    "nudge3": lambda l: mailer.send_verification_nudge(
+        "a@b.c", "Anna", 3, 1, l, gym="Eisenschmiede — Hauptstraße 1, 1010 Wien",
+        deletion_date=date(2026, 12, 8),
+    ),
+    "promo_ende": lambda l: mailer.send_promo_ending("a@b.c", "Anna", date(2027, 3, 12), l),
     "loeschfrist": lambda l: mailer.send_deletion_warning("a@b.c", "Anna", date(2026, 12, 8), l),
     "gym_ok": lambda l: mailer.send_gym_decision("a@b.c", "Anna", "Eisenschmiede", True, l),
     "gym_no": lambda l: mailer.send_gym_decision("a@b.c", "Anna", "Eisenschmiede", False, l),

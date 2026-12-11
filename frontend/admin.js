@@ -382,7 +382,15 @@
         <div class="stat-card"><div class="val">${stats.free_users}</div><div class="lbl">Ohne Premium</div></div>
         <div class="stat-card"><div class="val">${stats.banned_users}</div><div class="lbl">Gesperrt</div></div>
         <div class="stat-card"><div class="val">${stats.deleted_users}</div><div class="lbl">In Löschung</div></div>
+        <div class="stat-card" title="Aktion: Premium nach bestandener Prüfung (3 Monate, erste 100)"><div class="val">${stats.promo_premium_active}</div><div class="lbl">Premium geschenkt · ${stats.promo_slots_left} Plätze frei</div></div>
+        <button type="button" class="stat-card stat-link" id="statNotStarted" title="Registriert, aber nie ein Selfie eingereicht – zur Liste">
+          <div class="val">${stats.verification_not_started}</div><div class="lbl">Prüfung nie begonnen</div>
+        </button>
       `;
+      $('statNotStarted').addEventListener('click', () => {
+        $('userFilterVerificationRejected').value = 'nie';
+        document.querySelector('.sidebar nav button[data-view="users"]').click();
+      });
 
       // Nav-Badges
       setNavBadge('pendingBadge', stats.pending_photos);
@@ -448,7 +456,9 @@
     if(q) params.set('q', q);
     if($('userFilterBanned').value) params.set('banned', $('userFilterBanned').value);
     if($('userFilterSubscribed').value) params.set('subscribed', $('userFilterSubscribed').value);
-    if($('userFilterVerificationRejected').value) params.set('verification_rejected', $('userFilterVerificationRejected').value);
+    const verif = $('userFilterVerificationRejected').value;
+    if(verif === 'nie') params.set('verification_not_started', 'true');
+    else if(verif) params.set('verification_rejected', verif);
     params.set('limit', listLimit.users);
     try{
       const users = await api('/api/admin/users?' + params.toString());
@@ -477,7 +487,8 @@
                       : (u.verification_rejected ? '<span class="pill warn" title="Jüngster Verifizierungsversuch endgültig abgelehnt — Fotos bereits gelöscht, Deck/Match/Chat gesperrt">Verifizierung abgelehnt</span>'
                         : (u.is_subscribed ? '<span class="pill ok">Premium</span>'
                           : (u.has_store_premium ? '<span class="pill ok" title="Im App Store bzw. Play Store gekauft">Premium (Store)</span>'
-                            : '<span class="pill muted">Gratis</span>'))))}
+                            : (u.has_promo_premium ? '<span class="pill ok" title="Geschenkt nach bestandener Prüfung (Aktion), läuft von selbst ab">Premium (Aktion)</span>'
+                              : '<span class="pill muted">Gratis</span>')))))}
                 </td>
                 <td>${fmtDate(u.created_at)}</td>
               </tr>
@@ -522,7 +533,9 @@
             ? '<span class="pill ok">FLEXR Premium</span>'
             : (u.has_store_premium
               ? '<span class="pill ok" title="Im App Store bzw. Play Store gekauft">FLEXR Premium (Store)</span>'
-              : '<span class="pill muted">Gratis</span>'))));
+              : (u.has_promo_premium
+                ? '<span class="pill ok" title="Geschenkt nach bestandener Prüfung (Aktion)">FLEXR Premium (Aktion)</span>'
+                : '<span class="pill muted">Gratis</span>')))));
 
     $('userModalBody').innerHTML = `
       <h3>${escapeHtml(u.name)}, ${u.age}</h3>
@@ -540,6 +553,7 @@
       <!-- trial_ends_at ist ein Restfeld ohne Bedeutung (kein Probemonat mehr)
            und wird deshalb nicht mehr angezeigt. -->
       <div class="detail-row"><span class="k">Stripe-Kunde</span><span class="mono">${escapeHtml(u.stripe_customer_id || '—')}</span></div>
+      ${u.promo_premium_until ? `<div class="detail-row"><span class="k">Premium-Aktion</span><span>${u.has_promo_premium ? 'geschenkt bis' : 'abgelaufen am'} ${fmtDateTime(u.promo_premium_until)}</span></div>` : ''}
       ${u.store_premium_until ? `<div class="detail-row"><span class="k">Store-Abo</span><span>${u.has_store_premium ? 'läuft bis' : 'abgelaufen am'} ${fmtDateTime(u.store_premium_until)}</span></div>` : ''}
       <div class="detail-row"><span class="k">Telefon</span><span>${u.phone ? `${escapeHtml(u.phone)} ${u.phone_verified ? '<span class="pill ok">bestätigt</span>' : '<span class="pill muted">unbestätigt</span>'}` : '—'}</span></div>
       <div class="detail-row"><span class="k">Profil-Verifizierung</span><span>${u.is_verified ? '<span class="pill ok">verifiziert ✓</span>' : '<span class="pill muted">nicht verifiziert</span>'}</span></div>

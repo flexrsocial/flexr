@@ -101,6 +101,12 @@ def _capture(monkeypatch):
         "app.email_jobs.mailer.send_id_second_reminder",
         lambda email, name, missing=0, lang="de": mails.append((email, "zweite", missing)) or True,
     )
+    monkeypatch.setattr(
+        "app.email_jobs.mailer.send_verification_nudge",
+        lambda email, name, number, missing=0, lang="de", gym=None, deletion_date=None, promo=False: (
+            mails.append((email, f"nudge{number}", missing)) or True
+        ),
+    )
     return mails
 
 
@@ -159,15 +165,17 @@ def test_zweite_mail_nennt_fehlende_fotos(client, monkeypatch):
     assert mails[-1][1] == "zweite" and mails[-1][2] > 0
 
 
-def test_keine_zweite_mail_beim_selfie(client, monkeypatch):
+def test_keine_zweite_mail_beim_selfie_ohne_fotos(client, monkeypatch):
+    """Ohne Fotos bleibt es bei der einen Erinnerung - die Folge gilt erst
+    nach dem Foto-Upload."""
     mails = _capture(monkeypatch)
-    user_id = _stuck(client, "selfie@example.com")
+    user_id = _stuck(client, "selfie@example.com", photos=False)
     _add_request(user_id, VerificationStatus.in_progress)
     _run()
     _erste_mail_ging_raus_am(NOW)
 
     assert _run(NOW + timedelta(days=6)) == {"verification_reminded": 0}
-    assert len(mails) == 1
+    assert mails == [("selfie@example.com", "selfie", 3)]
 
 
 def test_keine_zweite_mail_nach_der_frist(client, monkeypatch):
@@ -227,7 +235,7 @@ def test_neuer_schritt_neue_erinnerung(client, monkeypatch):
     req_id = _add_request(user_id, VerificationStatus.in_progress)
 
     _run()
-    assert mails == [("schritt@example.com", "selfie", 0)]
+    assert mails == [("schritt@example.com", "nudge1", 0)]
 
     _set_request(req_id, status=VerificationStatus.id_required, selfies=SELFIES)
     _set_user(user_id, last_active_at=NOW + timedelta(days=1))
@@ -247,7 +255,7 @@ def test_pruefung_nie_gestartet_erinnert_an_selfie(client, monkeypatch):
     _stuck(client, "nie@example.com")
 
     _run()
-    assert mails == [("nie@example.com", "selfie", 0)]
+    assert mails == [("nie@example.com", "nudge1", 0)]
 
 
 def test_fehlende_fotos_werden_genannt(client, monkeypatch):
@@ -448,3 +456,160 @@ def test_zweite_mail_mit_fehlenden_fotos_und_auf_englisch(monkeypatch):
     assert subject == "Why we need your ID"
     assert "please upload 1 more" in " ".join(text.split())
     assert 'lang="en"' in html
+
+
+# ---- Folge "Fotos da, Prüfung nie begonnen" (seit 11.12.2026) ----
+
+
+def _alle_mails_gingen_raus_am(moment):
+    _erste_mail_ging_raus_am(moment)
+
+
+def test_folge_drei_mails_an_tag_1_3_10_dann_schluss(client, monkeypatch):
+    mails = _capture(monkeypatch)
+    _stuck(client, "folge@example.com")
+
+    assert _run() == {"verification_reminded": 1}            # Tag 1
+    _alle_mails_gingen_raus_am(NOW)
+    assert _run(NOW + timedelta(days=1)) == {"verification_reminded": 0}
+    assert _run(NOW + timedelta(days=2)) == {"verification_reminded": 1}   # Tag 3
+    db = TestingSessionLocal()
+    try:
+        # Mail 2 "ging" an Tag 3 raus, Mail 1 bleibt bei NOW
+        for record in db.query(EmailNotification).filter(EmailNotification.kind == "verification_nudge_2"):
+            record.sent_at = NOW + timedelta(days=2)
+        db.commit()
+    finally:
+        db.close()
+    for tag in range(3, 9):
+        assert _run(NOW + timedelta(days=tag)) == {"verification_reminded": 0}, tag
+    assert _run(NOW + timedelta(days=9)) == {"verification_reminded": 1}   # Tag 10
+    assert _run(NOW + timedelta(days=12)) == {"verification_reminded": 0}
+    assert [m[1] for m in mails] == ["nudge1", "nudge2", "nudge3"]
+
+
+def test_folge_faellt_nicht_auf_die_tage_der_loeschwarnung():
+    """Mail 1 an Tag 1, Mail 2 frühestens an Tag 3, Mail 3 frühestens an
+    Tag 10 - die Löschwarnungen kommen an Tag 7, 14, 21, 28."""
+    from app.email_jobs import NUDGE_GAP_BEFORE, VERIFICATION_REMINDER_AFTER
+
+    tag1 = VERIFICATION_REMINDER_AFTER
+    tag2 = tag1 + NUDGE_GAP_BEFORE[2]
+    tag3 = tag2 + NUDGE_GAP_BEFORE[3]
+    tage = [round(t / timedelta(days=1)) for t in (tag1, tag2, tag3)]
+    assert tage == [1, 3, 10]
+    assert not set(tage) & {7, 14, 21, 28}
+
+
+def test_folge_zaehlt_die_alte_einzelne_erinnerung_als_mail_1(client, monkeypatch):
+    """Wer vor dem 11.12.2026 die alte Selfie-Erinnerung bekam, bekommt nicht
+    noch einmal Mail 1, sondern als nächstes Mail 2."""
+    from app.email_notifications import send_once
+
+    mails = _capture(monkeypatch)
+    user_id = _stuck(client, "bestand@example.com")
+    alter = ":".join(["verify_reminder", user_id, "-", "none", "selfie", "ok"])
+    db = TestingSessionLocal()
+    try:
+        send_once(db, alter, "verification_reminder", lambda: True)
+    finally:
+        db.close()
+    _alle_mails_gingen_raus_am(NOW - timedelta(days=3))
+
+    assert _run() == {"verification_reminded": 1}
+    assert mails == [("bestand@example.com", "nudge2", 0)]
+
+
+def test_folge_beginnt_nicht_neu_wenn_die_pruefung_geoeffnet_wird(client, monkeypatch):
+    mails = _capture(monkeypatch)
+    user_id = _stuck(client, "geoeffnet@example.com")
+    _run()
+    _alle_mails_gingen_raus_am(NOW)
+
+    _add_request(user_id, VerificationStatus.in_progress)
+    assert _run(NOW + timedelta(days=1)) == {"verification_reminded": 0}
+    assert _run(NOW + timedelta(days=2)) == {"verification_reminded": 1}
+    assert [m[1] for m in mails] == ["nudge1", "nudge2"]
+
+
+def test_folge_endet_sobald_das_selfie_da_ist(client, monkeypatch):
+    """Danach übernimmt die Ausweis-Erinnerung (zwei Mails)."""
+    mails = _capture(monkeypatch)
+    user_id = _stuck(client, "weiter@example.com")
+    _run()
+    _alle_mails_gingen_raus_am(NOW)
+
+    _add_request(user_id, VerificationStatus.id_required, selfies=SELFIES)
+    _run(NOW + timedelta(days=2))
+    assert [m[1] for m in mails] == ["nudge1", "document"]
+
+
+def test_folge_nicht_am_tag_einer_loeschwarnung(client, monkeypatch):
+    mails = _capture(monkeypatch)
+    _stuck(client, "warnung@example.com")
+    db = TestingSessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "warnung@example.com").one()
+        skip = {user.id}
+        assert run_verification_reminders(db, NOW, skip=skip) == {"verification_reminded": 0}
+    finally:
+        db.close()
+    assert mails == []
+
+
+def test_folge_nicht_fuer_lange_inaktive(client, monkeypatch):
+    mails = _capture(monkeypatch)
+    _stuck(client, "weg@example.com", inactive=timedelta(days=15))
+    assert _run() == {"verification_reminded": 0}
+    assert mails == []
+
+
+def _echte_mail(monkeypatch):
+    gesendet = {}
+
+    def fake_send(to, subject, text, html_body=None, *a, **k):
+        gesendet.update(to=to, subject=subject, text=text, html=html_body)
+        return True
+
+    monkeypatch.setattr("app.mailer.send_email", fake_send)
+    return gesendet
+
+
+def test_nudge_texte_de_und_en(monkeypatch):
+    from datetime import date
+
+    from app import mailer
+
+    m = _echte_mail(monkeypatch)
+    assert mailer.send_verification_nudge("a@b.c", "Anna", 1, 0, "de")
+    assert "fehlt nur noch die Prüfung" in m["subject"]
+    assert "ein paar Minuten" in m["text"]
+    assert "/app/open/" in m["text"]
+
+    assert mailer.send_verification_nudge("a@b.c", "Anna", 2, 0, "en")
+    assert "fake profiles" in m["subject"]
+    assert "solely for this check" in m["text"]
+
+    assert mailer.send_verification_nudge(
+        "a@b.c", "Anna", 3, 0, "de",
+        gym="Eisenschmiede — Hauptstraße 1, 1010 Wien", deletion_date=date(2027, 1, 10),
+    )
+    assert "unsichtbar" in m["subject"]
+    assert "(Eisenschmiede)" in m["text"] and "Hauptstraße" not in m["text"]
+    assert "10.01.2027" in m["text"]
+
+
+def test_nudge_nennt_fehlende_fotos(monkeypatch):
+    from app import mailer
+
+    m = _echte_mail(monkeypatch)
+    mailer.send_verification_nudge("a@b.c", "Anna", 1, 2, "de")
+    assert "bitte lade noch 2 weitere hoch" in m["text"]
+
+
+def test_nudge_gym_wird_im_html_maskiert(monkeypatch):
+    from app import mailer
+
+    m = _echte_mail(monkeypatch)
+    mailer.send_verification_nudge("a@b.c", "Anna", 3, 0, "de", gym="<b>Gym</b> — x")
+    assert "<b>Gym</b>" not in m["html"]

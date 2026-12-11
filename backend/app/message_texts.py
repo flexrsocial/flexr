@@ -943,6 +943,153 @@ TEXTE: dict[str, dict[str, str]] = {
         "de": "Nach der Prüfung löschen wir die Aufnahme.",
         "en": "We delete the image after the check.",
     },
+    # ---- Folge "Fotos da, Prüfung nie begonnen" (email_jobs, seit 11.12.2026) ----
+    # Drei Mails an Konten, die Fotos hochgeladen, die Prüfung aber nie
+    # angefangen haben - die Stelle, an der die meisten Registrierungen
+    # abbrechen. Mail 1 sagt, was fehlt, Mail 2 erklärt, warum wir prüfen,
+    # Mail 3 zeigt, was entgeht. Keine Nutzerzahlen (wie auf der Website).
+    "nudge1.subject": {
+        "de": "Deine Fotos sind drin – jetzt fehlt nur noch die Prüfung",
+        "en": "Your photos are in – only the check is left",
+    },
+    "nudge1.eyebrow": {"de": "Fast geschafft", "en": "Almost there"},
+    "nudge1.intro": {
+        "de": (
+            "deine Fotos sind hochgeladen, dein Profil steht. Damit andere dich "
+            "sehen und du loslegen kannst, fehlt nur noch die Prüfung: ein kurzes "
+            "Selfie und ein Foto deines Ausweises. Das dauert nur ein paar Minuten."
+        ),
+        "en": (
+            "your photos are uploaded and your profile is set up. For others to see "
+            "you and for you to get started, only the check is left: a quick selfie "
+            "and a photo of your ID. It only takes a few minutes."
+        ),
+    },
+    "nudge2.subject": {
+        "de": "Echte Leute statt Fake-Profile – darum prüfen wir",
+        "en": "Real people, no fake profiles – that is why we check",
+    },
+    "nudge2.eyebrow": {"de": "Darum prüfen wir", "en": "Why we check"},
+    "nudge2.intro": {
+        "de": (
+            "dein Profil wartet noch auf die Prüfung. Vielleicht fragst du dich, "
+            "warum FLEXR die überhaupt verlangt."
+        ),
+        "en": (
+            "your profile is still waiting for the check. You may be wondering why "
+            "FLEXR asks for it at all."
+        ),
+    },
+    "nudge2.why": {
+        "de": (
+            "Auf FLEXR begegnen dir nur Menschen, die geprüft sind: keine "
+            "Fake-Profile, keine Bots, niemand unter 18. Das gilt für alle - auch "
+            "für jede Person, die dir im Deck begegnet. Dafür braucht es einmalig "
+            "ein Selfie und deinen Ausweis."
+        ),
+        "en": (
+            "On FLEXR you only meet people who have been checked: no fake profiles, "
+            "no bots, nobody under 18. That applies to everyone - including every "
+            "person you come across in your deck. All it takes is a one-time selfie "
+            "and your ID."
+        ),
+    },
+    "nudge3.subject": {
+        "de": "Dein Profil ist fertig – aber noch unsichtbar",
+        "en": "Your profile is ready – but still invisible",
+    },
+    "nudge3.eyebrow": {"de": "Dein Profil wartet", "en": "Your profile is waiting"},
+    "nudge3.intro": {
+        "de": (
+            "dein Profil ist fertig, aber noch unsichtbar: Solange die Prüfung "
+            "fehlt, siehst du keine Profile, und niemand sieht dich."
+        ),
+        "en": (
+            "your profile is ready, but still invisible: as long as the check is "
+            "missing, you cannot see any profiles and nobody can see you."
+        ),
+    },
+    "nudge3.introGym": {
+        "de": (
+            "dein Profil ist fertig, aber noch unsichtbar: Solange die Prüfung "
+            "fehlt, siehst du keine Profile, und niemand sieht dich - auch nicht "
+            "die Leute aus deinem Gym ({gym})."
+        ),
+        "en": (
+            "your profile is ready, but still invisible: as long as the check is "
+            "missing, you cannot see any profiles and nobody can see you - not even "
+            "the people at your gym ({gym})."
+        ),
+    },
+    "nudge3.steps": {
+        "de": (
+            "Selfie und Ausweis, ein paar Minuten - danach prüft ein Mensch dein "
+            "Konto, und du bist dabei."
+        ),
+        "en": (
+            "A selfie and your ID, a few minutes - then a person checks your "
+            "account, and you are in."
+        ),
+    },
+    "nudge3.deadline": {
+        "de": "Ohne Prüfung löschen wir dein Konto am {date} automatisch.",
+        "en": "Without the check, we will delete your account automatically on {date}.",
+    },
+    "nudge.cta": {"de": "Prüfung starten", "en": "Start the check"},
+    # Aktion "Premium nach bestandener Prüfung" (app/promo.py). Bewusst ohne
+    # Restplatz-Zahl - sie verriete Nutzerzahlen.
+    "nudge.promo": {
+        "de": (
+            "Kleines Extra: Wer die Prüfung jetzt abschließt, bekommt FLEXR Premium "
+            "{months} Monate geschenkt - solange Plätze frei sind. Es endet von "
+            "selbst, ohne Kündigung und ohne Kosten."
+        ),
+        "en": (
+            "A little extra: finish the check now and get FLEXR Premium free for "
+            "{months} months - while places last. It ends on its own, with no "
+            "cancellation and no cost."
+        ),
+    },
+    "verified.promo": {
+        "de": (
+            "Als Dankeschön bekommst du FLEXR Premium geschenkt - bis zum {date}: "
+            "unbegrenzt Likes und Chats, und du siehst, wer dich geliked hat. "
+            "Danach endet es von selbst, ohne Kündigung und ohne Kosten."
+        ),
+        "en": (
+            "As a thank-you, you get FLEXR Premium for free - until {date}: "
+            "unlimited likes and chats, and you can see who liked you. After that "
+            "it ends on its own, with no cancellation and no cost."
+        ),
+    },
+    "promoEnd.subject": {
+        "de": "Dein geschenktes Premium endet am {date}",
+        "en": "Your free Premium ends on {date}",
+    },
+    "promoEnd.eyebrow": {"de": "Premium-Geschenk", "en": "Premium gift"},
+    "promoEnd.intro": {
+        "de": (
+            "dein geschenktes FLEXR Premium endet am {date}. Du musst nichts tun - "
+            "es läuft von selbst aus, ohne Kosten."
+        ),
+        "en": (
+            "your free FLEXR Premium ends on {date}. You do not need to do "
+            "anything - it simply expires, at no cost."
+        ),
+    },
+    "promoEnd.after": {
+        "de": (
+            "Danach gilt wieder das kostenlose Konto: {likes} Likes pro Tag und "
+            "{chats} offene Chats gleichzeitig. Wer Premium behalten möchte, kann "
+            "es auf flexr.social abschließen."
+        ),
+        "en": (
+            "After that, the free account applies again: {likes} likes a day and "
+            "{chats} open chats at a time. If you would like to keep Premium, you "
+            "can subscribe on flexr.social."
+        ),
+    },
+    "promoEnd.cta": {"de": "FLEXR öffnen", "en": "Open FLEXR"},
     "remind.cta": {"de": "Jetzt abschließen", "en": "Finish now"},
     "remind.optOut": {
         "de": (

@@ -54,6 +54,7 @@ def membership_status(
     store_produkt = clients.store_product_id(request) if settings.premium_enabled else None
     return MembershipStatus(
         is_premium=current_user.is_premium,
+        promo_premium_until=current_user.promo_premium_until if current_user.has_promo_premium else None,
         premium_enabled=verkauf_erlaubt,
         limits_active=settings.premium_enabled,
         checkout_available=verkauf_erlaubt,

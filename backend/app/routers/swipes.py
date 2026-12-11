@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import and_, func, or_, select
@@ -29,6 +29,12 @@ DECK_SIZE = 50
 # einem dichten Umkreis nicht das halbe Land geladen wird, groß genug, dass es
 # im Normalfall bei einer Abfrage bleibt.
 GYM_BATCH_SIZE = 40
+
+# Profile, die so lange nicht mehr aktiv waren, rücken ans Ende des Decks
+# (seit 11.12.2026). Anlass: Das meistgelikte Profil war seit drei Monaten
+# nicht mehr da - die Likes liefen ins Leere. Ganz ausgeblendet werden sie
+# nicht: Bei wenigen Profilen im Umkreis wäre das Deck sonst leer.
+DECK_RUHEND_NACH = timedelta(days=60)
 
 
 def matching_erlaubt(db: Session, user: User) -> bool:
@@ -208,6 +214,8 @@ def deck_profiles(db: Session, current_user: User, limit: int = DECK_SIZE) -> li
     if not nearby_gyms:
         return profiles[:limit]
     remaining_filters = [*base_filters, ~User.id.in_(seen_ids)] if seen_ids else base_filters
+    ruhend_vor = utcnow() - DECK_RUHEND_NACH
+    ruhend: list[ProfileOut] = []
 
     # Gyms nach Entfernung abarbeiten und abbrechen, sobald das Deck voll ist:
     # Ein Stapel enthält nur Studios, die näher liegen als alle folgenden, die
@@ -224,7 +232,8 @@ def deck_profiles(db: Session, current_user: User, limit: int = DECK_SIZE) -> li
             .filter(*remaining_filters, User.gym.in_(batch))
             .all()
         )
-        users.sort(key=lambda u: nearby_gyms[u.gym])
+        # Gleiche Entfernung (dasselbe Studio): zuletzt Aktive zuerst.
+        users.sort(key=lambda u: (nearby_gyms[u.gym], -_zuletzt_aktiv(u).timestamp()))
         for u in users:
             profile = to_public_profile(u)
             # Ins Deck erst mit MIN_PHOTOS freigegebenen Fotos (seit 15.10.2026,
@@ -235,10 +244,18 @@ def deck_profiles(db: Session, current_user: User, limit: int = DECK_SIZE) -> li
             if len(profile.photos) < MIN_PHOTOS:
                 continue
             profile.distance_km = round(nearby_gyms[u.gym])
+            if _zuletzt_aktiv(u) < ruhend_vor:
+                ruhend.append(profile)  # kommt erst, wenn die Aktiven aus sind
+                continue
             profiles.append(profile)
         if len(profiles) >= limit:
             break
-    return profiles[:limit]
+    return (profiles + ruhend)[:limit]
+
+
+def _zuletzt_aktiv(user: User) -> datetime:
+    """Letzte Nutzung; ohne Angabe zählt die Registrierung."""
+    return user.last_active_at or user.last_seen_at or user.created_at or datetime(2000, 1, 1)
 
 
 @router.post("", response_model=SwipeResult)

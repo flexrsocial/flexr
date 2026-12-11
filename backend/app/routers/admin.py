@@ -3,10 +3,10 @@ from zoneinfo import ZoneInfo
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import and_, func, not_, or_
+from sqlalchemy import and_, exists, func, not_, or_
 from sqlalchemy.orm import Session
 
-from .. import mailer
+from .. import mailer, promo
 from ..database import get_db
 from ..geo import city_for_plz
 from ..models import (
@@ -297,6 +297,22 @@ def _wiener_tagesbeginn_utc(tag: date) -> datetime:
     )
 
 
+def _pruefung_nie_begonnen():
+    """SQL: lebendes Konto, muss geprüft werden, ist nicht freigeschaltet und
+    hat nie mehr als einen angefangenen Vorgang (in_progress = Anweisung
+    gesehen, aber kein Selfie eingereicht)."""
+    begonnen = exists().where(
+        VerificationRequest.user_id == User.id,
+        VerificationRequest.status != VerificationStatus.in_progress,
+    )
+    return and_(
+        User.deleted_at.is_(None),
+        User.verification_required.is_(True),
+        User.activated_at.is_(None),
+        ~begonnen,
+    )
+
+
 @router.get("/stats", response_model=AdminStats)
 def get_stats(
     admin: AdminUser = Depends(get_current_admin),
@@ -340,6 +356,9 @@ def get_stats(
     )
     flagged_messages = db.query(func.count(Message.id)).filter(Message.is_flagged.is_(True)).scalar()
     pending_gyms = db.query(func.count(Gym.id)).filter(Gym.status == GymStatus.pending).scalar()
+    verification_not_started = (
+        db.query(func.count(User.id)).filter(_pruefung_nie_begonnen()).scalar()
+    )
 
     today = date.today()
     active_today = (
@@ -372,6 +391,11 @@ def get_stats(
         pending_verification_cleanups=pending_verification_cleanups,
         flagged_messages=flagged_messages,
         pending_gyms=pending_gyms,
+        verification_not_started=verification_not_started,
+        promo_premium_active=db.query(func.count(User.id)).filter(
+            User.deleted_at.is_(None), User.promo_premium_until > utcnow()
+        ).scalar(),
+        promo_slots_left=promo.slots_left(db),
         active_today=active_today,
         new_today=new_today,
     )
@@ -421,6 +445,7 @@ def list_users(
     banned: Optional[bool] = None,
     subscribed: Optional[bool] = None,
     verification_rejected: Optional[bool] = None,
+    verification_not_started: Optional[bool] = None,
     limit: int = Query(50, le=200),
     offset: int = 0,
     admin: AdminUser = Depends(get_current_admin),
@@ -475,6 +500,10 @@ def list_users(
         ids = rejected_user_ids or {""}  # leere IN-Klausel vermeiden
         query = query.filter(User.id.in_(ids) if verification_rejected else User.id.notin_(ids))
 
+    if verification_not_started is not None:
+        cond = _pruefung_nie_begonnen()
+        query = query.filter(cond if verification_not_started else not_(cond))
+
     users = query.order_by(User.created_at.desc()).offset(offset).limit(limit).all()
     user_ids = [u.id for u in users]
     if verification_rejected is None:
@@ -497,6 +526,7 @@ def list_users(
             city=u.city,
             is_subscribed=u.is_subscribed,
             has_store_premium=u.has_store_premium,
+            has_promo_premium=u.has_promo_premium,
             is_banned=u.is_banned,
             is_verified=u.is_verified,
             is_active=True,   # Bezahlwand abgeschafft - jedes Konto ist nutzbar
@@ -560,6 +590,8 @@ def get_user_detail(
         is_subscribed=user.is_subscribed,
         has_store_premium=user.has_store_premium,
         store_premium_until=user.store_premium_until,
+        promo_premium_until=user.promo_premium_until,
+        has_promo_premium=user.has_promo_premium,
         is_banned=user.is_banned,
         is_verified=user.is_verified,
         is_active=True,   # Bezahlwand abgeschafft - jedes Konto ist nutzbar
@@ -1086,7 +1118,11 @@ def approve_verification(
     user.age_verified = True
     user.age_verified_at = req.decided_at
     user.verification_method = "manual_id"
+    erste_freischaltung = user.activated_at is None
     activate_account(user)
+    # Aktion "Premium nach bestandener Prüfung" - nur bei der ersten
+    # Freischaltung, solange Plätze frei sind (app/promo.py).
+    promo_bis = promo.grant_after_verification(db, user) if erste_freischaltung else None
     if payload.approve_pending_photos:
         for foto in user.photos:
             if foto.status == PhotoStatus.pending:
@@ -1104,6 +1140,7 @@ def approve_verification(
         photos_pending=sum(
             1 for p in user.photos if p.status == PhotoStatus.approved
         ) < MIN_PHOTOS,
+        promo_until=promo_bis.date() if promo_bis else None,
     )
     return AdminVerificationDecisionOut(
         status=req.status.value,

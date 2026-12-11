@@ -32,6 +32,62 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
 
+> **Sitzung 12.12.2026: Aktion „3 Monate Premium nach bestandener Prüfung“.**
+> Entscheidung des Betreibers: für alle Geschlechter, die ersten 100
+> freigeschalteten Konten (statt „50 Frauen“ - rechtlich heikel nach GlBG/AGG
+> und leicht zu umgehen, weil das Geschlecht Selbstangabe ist).
+> - **Logik `app/promo.py`:** `grant_after_verification()` in
+>   `admin.approve_verification`, nur bei der **ersten** Freischaltung, nicht
+>   bei Kauf-Abo, höchstens einmal je Konto. Ende = +3 Kalendermonate
+>   (`add_months`, Monatsende gekappt). `User.promo_premium_until` +
+>   `User.has_promo_premium` → `is_premium`. Läuft von selbst ab.
+> - **Zählung:** Tabelle `promo_grants` (Kampagne `pruefung-2026-12`),
+>   `user_id` ON DELETE SET NULL - gelöschte Konten geben ihren Platz nicht
+>   zurück, der Nachweis wird anonym. Bestehende 20 freigeschaltete Konten
+>   bekamen **nichts** (nur Freischaltungen ab Deploy).
+> - **Steuerung (.env):** `PROMO_PREMIUM_SLOTS` (Standard 100, `0` beendet
+>   sofort), `PROMO_PREMIUM_MONTHS` (3).
+> - **Migration `c3f8a1d6e9b4`** (Spalte + Tabelle) → `alembic upgrade head`.
+> - **Mails:** Freischalt-Mail nennt das Geschenk mit Enddatum
+>   (`verified.promo`); die drei Erinnerungsmails nennen die Aktion, solange
+>   Plätze frei sind (`nudge.promo`, **ohne Restzahl** - keine Nutzerzahlen);
+>   neu `send_promo_ending` / `email_jobs.run_promo_ending_mails`: eine Mail
+>   7 Tage vor Ende (Schlüssel `promo_ende:<id>:<ende>`).
+> - **API:** `MembershipStatus.promo_premium_until`. **Web-App:** Premium-Pille
+>   zeigt „Premium geschenkt bis …“ statt des Store-Hinweises, Lösch-Dialog
+>   ohne Abo-Warnung (`acct.promoUntil`, `i18n-app.js?v=53`, `sw.js` v74).
+>   **Admin:** Kachel „Premium geschenkt · n Plätze frei“, Pille „Premium
+>   (Aktion)“ in Liste/Detail (`admin.js?v=10`).
+> - **Offen (Apps):** Android/iOS werten `promo_premium_until` noch nicht
+>   aus. Premium wirkt dort (Grenzen kommen vom Server), aber der Abo-Eintrag
+>   im Konto führt bei einem Geschenk ins Leere (Android: Play-Abos, iOS:
+>   Abo-Abschnitt) und der Lösch-Dialog warnt vor einem Store-Abo. Mit der
+>   nächsten App-Fassung `promoPremiumUntil` ins DTO und dort wie Stripe/
+>   Store unterscheiden.
+> - Rechtstexte unverändert: AGB 7 (Gratiskonto wird nie von selbst ein Abo)
+>   passt; vor öffentlicher Bewerbung der Aktion eine Zeile „Aktionen“ in
+>   den AGB erwägen.
+
+> **Sitzung 11.12.2026 (2): Erinnerungsfolge, Deck, Admin-Kachel, alte Builds.**
+> - **Mail-Folge „Fotos da, Prüfung nie begonnen“** (`email_jobs._send_nudge`,
+>   `mailer.send_verification_nudge`, Texte `nudge1-3.*`): Mail 1 am nächsten
+>   Morgen (was fehlt), Mail 2 an Tag 3 (warum wir prüfen, Ausweis-Liste),
+>   Mail 3 an Tag 10 (Profil unsichtbar, Studioname, Löschdatum). Abstände
+>   `NUDGE_GAP_BEFORE`; fällt nie auf die Löschwarnungen (Tag 7/14/21/28),
+>   nie zwei Tage hintereinander. Gilt für Konten mit ≥ 1 Foto, ohne Vorgang
+>   oder nur `in_progress`, Prüfpflicht seit Registrierung. Schlüssel
+>   `verify_nudge:<id>:<n>` je Konto; eine vor dem 11.12. verschickte alte
+>   Selfie-Erinnerung zählt als Mail 1. Ohne Fotos bleibt es bei der einen
+>   alten Erinnerung, ab dem Selfie übernimmt die Ausweis-Erinnerung (2 Mails).
+> - **Deck:** im selben Studio zuletzt Aktive zuerst; Profile > 60 Tage
+>   inaktiv (`DECK_RUHEND_NACH`) ans Ende des Decks, nur noch zum Auffüllen.
+> - **Admin:** Kachel „Prüfung nie begonnen“ (`verification_not_started`,
+>   klickbar → Nutzerliste mit Filter `verification_not_started=true`),
+>   `admin.js?v=9`.
+> - **VPS:** `dl-4d1db9c4c735b680/` und `dl-55c7b649c2b26e7f/` gelöscht. Das
+>   AAB vom 21.09. lag lokal nicht vor, gesichert unter
+>   `release-2.7.17-archiv/` (SHA-256 `16558999…39c8b1`).
+
 > **Sitzung 11.12.2026: Durchgang Website, Admin-Daten, Logs.**
 > - **Restore Keys (Android) scheitern in Produktion bei jeder Anlage:**
 >   `POST /api/auth/restore-key` 6/6 mit 400 in 7 Tagen, `restore_credentials`
@@ -48,9 +104,6 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 > - Beobachtung Daten: 10 von 32 Konten haben nie eine Prüfung begonnen
 >   (Löschwarn-Mails gehen raus), Like-Ziel Nr. 1 ist seit 12.09. inaktiv
 >   (Deck kennt keinen Inaktivitätsfilter), 1 Nachricht in 30 Tagen.
-> - Auf dem VPS liegen noch alte Builds öffentlich: `dl-4d1db9c4c735b680/`
->   (2.7.22 AAB+APK), `dl-55c7b649c2b26e7f/` (AAB vom 21.09.) - Löschen
->   nur nach Rückfrage.
 
 > **Sitzung 24.11.2026 (8): Hero Entwurf B.** Aufzählung unter dem Hero und
 > Hinweissatz ersetzt durch Kurzfakten-Zeile (`hero.fact1-4`: Kostenlos | Nach

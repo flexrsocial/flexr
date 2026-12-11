@@ -1163,10 +1163,12 @@ def send_verification_decision(
     redo_selfie: bool = False,
     lang: str = STANDARD,
     photos_pending: bool = False,
+    promo_until: date | None = None,
 ) -> bool:
     """``photos_pending``: freigeschaltet, aber noch keine MIN_PHOTOS Fotos
     freigegeben - dann sagt die Mail, dass man in der Suche erst danach
-    erscheint (Fotos werden getrennt moderiert)."""
+    erscheint (Fotos werden getrennt moderiert). ``promo_until``: Premium aus
+    der Prüfungs-Aktion geschenkt (app/promo.py) - bis zu diesem Tag."""
     # Wo es weitergeht, ein Knopf direkt in die Web-App (Wunsch des
     # Betreibers, 14.10.2026): Bis dahin stand in der Freischalt-Mail nur
     # "Oeffne FLEXR" - ohne Link, wer am Rechner las, musste die Seite suchen.
@@ -1179,6 +1181,8 @@ def send_verification_decision(
         detail = t("verified.detail", lang)
         if photos_pending:
             detail = f'{detail}\n\n{t("verified.photosPending", lang, min=MIN_PHOTOS)}'
+        if promo_until is not None:
+            detail = f'{detail}\n\n{t("verified.promo", lang, date=_plain_date(promo_until, lang))}'
         button = (_app_link("swipe"), t("verified.cta", lang))
     elif outcome == "reupload_required":
         subject = t("reupload.subject", lang)
@@ -1330,6 +1334,109 @@ def send_deletion_warning(
         t("deadline.subject", lang, date=datum),
         text_body,
         _email_shell(t("deadline.eyebrow", lang), _greeting_html(name, lang), body, lang=lang),
+    )
+
+
+def _gym_short(gym: str | None) -> str:
+    """Nur der Studioname: gespeichert ist "Name — Adresse"."""
+    return (gym or "").split(" — ")[0].strip()
+
+
+def send_verification_nudge(
+    email: str,
+    name: str,
+    number: int,
+    missing_photos: int = 0,
+    lang: str = STANDARD,
+    gym: str | None = None,
+    deletion_date: date | None = None,
+    promo: bool = False,
+) -> bool:
+    """Folge an Konten mit Fotos, aber ohne begonnene Prüfung (Mail 1-3).
+
+    ``promo``: Die Prüfungs-Aktion (app/promo.py) hat noch Plätze - dann nennt
+    jede Mail das Geschenk, ohne Restzahl.
+
+    1: was fehlt, 2: warum wir prüfen, 3: was entgeht (mit Löschdatum, falls
+    die Frist läuft). Wann welche geht, entscheidet email_jobs.py.
+    """
+    if number not in (1, 2, 3):
+        raise ValueError(f"Mail {number} gibt es in der Folge nicht")
+    liste: list[str] = []
+    if number == 1:
+        absaetze = [
+            _verification_reminder_intro("selfie", missing_photos, lang)
+            if missing_photos > 0 else t("nudge1.intro", lang),
+            t("remind.idHint", lang),
+        ]
+    elif number == 2:
+        absaetze = [t("nudge2.intro", lang), t("nudge2.why", lang), t("remind2.heading", lang)]
+        liste = [t(f"remind2.{punkt}", lang) for punkt in ("use", "human", "redact", "delete")]
+    else:
+        studio = _gym_short(gym)
+        absaetze = [
+            t("nudge3.introGym", lang, gym=studio) if studio else t("nudge3.intro", lang),
+        ]
+        if missing_photos > 0:
+            absaetze.append(_verification_reminder_intro("selfie", missing_photos, lang))
+        absaetze.append(t("nudge3.steps", lang))
+        if deletion_date is not None:
+            absaetze.append(t("nudge3.deadline", lang, date=_plain_date(deletion_date, lang)))
+    if promo:
+        absaetze.insert(1, t("nudge.promo", lang, months=settings.promo_premium_months))
+
+    link = _app_link()
+    cta = t("nudge.cta", lang)
+    liste_text = "\n".join(
+        textwrap.fill(punkt, width=76, initial_indent="- ", subsequent_indent="  ")
+        for punkt in liste
+    )
+    text_body = "\n\n".join([
+        _greeting(name, lang),
+        *(textwrap.fill(a, width=76) for a in absaetze),
+        *([liste_text] if liste else []),
+        f"{cta}: {link}",
+        textwrap.fill(t("remind.optOut", lang), width=76),
+        t("signoff", lang),
+    ]) + "\n"
+    liste_html = "".join(f"<li>{html.escape(punkt)}</li>" for punkt in liste)
+    body = "\n".join([
+        *(_p(a) for a in absaetze),
+        *(
+            [f'<ul style="margin:0 0 18px;padding-left:20px;font-size:15px;line-height:1.7;">{liste_html}</ul>']
+            if liste else []
+        ),
+        _button_html(link, cta),
+        _p(t("remind.optOut", lang)),
+    ])
+    return send_email(
+        email,
+        t(f"nudge{number}.subject", lang),
+        text_body,
+        _email_shell(t(f"nudge{number}.eyebrow", lang), _greeting_html(name, lang), body, lang=lang),
+    )
+
+
+def send_promo_ending(email: str, name: str, end_date: date, lang: str = STANDARD) -> bool:
+    """Geschenktes Premium (app/promo.py) endet in einer Woche."""
+    datum = _plain_date(end_date, lang)
+    absaetze = [
+        t("promoEnd.intro", lang, date=datum),
+        t("promoEnd.after", lang, likes=settings.free_daily_likes, chats=settings.free_open_chats),
+    ]
+    link = _app_link()
+    text_body = "\n\n".join([
+        _greeting(name, lang),
+        *(textwrap.fill(a, width=76) for a in absaetze),
+        f'{t("promoEnd.cta", lang)}: {link}',
+        t("signoff", lang),
+    ]) + "\n"
+    body = "\n".join([*(_p(a) for a in absaetze), _button_html(link, t("promoEnd.cta", lang))])
+    return send_email(
+        email,
+        t("promoEnd.subject", lang, date=datum),
+        text_body,
+        _email_shell(t("promoEnd.eyebrow", lang), _greeting_html(name, lang), body, lang=lang),
     )
 
 

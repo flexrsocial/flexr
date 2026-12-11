@@ -426,6 +426,9 @@ class MembershipStatus(BaseModel):
 
     # Laeuft ein Premium-Abo? (Nur wahr, wenn Premium ueberhaupt scharf ist.)
     is_premium: bool
+    # Geschenktes Premium aus der Pruefungs-Aktion (app/promo.py): bis wann.
+    # Dann gibt es nichts zu kuendigen - die Clients zeigen kein Abo-Verwalten.
+    promo_premium_until: Optional[datetime] = None
     # Ob dieser Client Preis, Vorteile und Abo-Knoepfe zeigen soll.
     #
     # **Pro Anfrage verschieden**, seit Premium scharf ist: In den Apps ist es
@@ -925,6 +928,7 @@ class AdminUserListItem(BaseModel):
     is_subscribed: bool
     # Premium aus App Store/Play Store - is_subscribed kennt nur Stripe.
     has_store_premium: bool = False
+    has_promo_premium: bool = False
     is_banned: bool
     is_verified: bool = False
     is_active: bool
@@ -960,6 +964,9 @@ class AdminUserDetailOut(BaseModel):
     is_subscribed: bool
     has_store_premium: bool = False
     store_premium_until: Optional[datetime] = None
+    # Geschenktes Premium aus der Pruefungs-Aktion (app/promo.py)
+    promo_premium_until: Optional[datetime] = None
+    has_promo_premium: bool = False
     is_banned: bool
     is_verified: bool = False
     is_active: bool
@@ -1070,6 +1077,12 @@ class AdminStats(BaseModel):
     pending_verification_cleanups: int = 0
     flagged_messages: int = 0
     pending_gyms: int = 0
+    # Registriert, aber die Prüfung nie begonnen (kein Selfie eingereicht) -
+    # die Stelle, an der die meisten abbrechen (seit 11.12.2026).
+    verification_not_started: int = 0
+    # Aktion "Premium nach bestandener Pruefung" (app/promo.py)
+    promo_premium_active: int = 0
+    promo_slots_left: int = 0
     # Zugriffe
     active_today: int = 0
     new_today: int = 0

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import consents, mailer, notifications
+from . import consents, mailer, notifications, promo
 from . import verification_deadline as frist
 from .database import SessionLocal
 from .email_notifications import send_once, sent_at
@@ -49,6 +49,20 @@ ID_SECOND_REMINDER_AFTER = timedelta(days=4, hours=20)
 # eine weitere Mail nicht zurückgewonnen.
 VERIFICATION_REMINDER_LAST_DAY = ORPHAN_RETENTION_DAYS
 
+# Folge "Fotos da, Prüfung nie begonnen" (seit 11.12.2026): Hier brechen die
+# meisten Registrierungen ab - am 11.12.2026 zehn von 32 Konten. Drei Mails:
+# Mail 1 am nächsten Morgen (VERIFICATION_REMINDER_AFTER), Mail 2 zwei Tage
+# nach Mail 1 (Tag 3), Mail 3 eine Woche nach Mail 2 (Tag 10). So fällt keine
+# auf die Tage der Löschwarnungen (Tag 7, 14, 21, 28 - run_deletion_warnings),
+# und es kommen nie zwei Mails an zwei Tagen hintereinander. Die Abstände
+# liegen etwas unter vollen Tagen, weil der Tagesjob nicht sekundengenau läuft
+# (wie ID_SECOND_REMINDER_AFTER).
+NUDGE_GAP_BEFORE: dict[int, timedelta] = {
+    2: timedelta(days=1, hours=20),
+    3: timedelta(days=6, hours=20),
+}
+NUDGE_KINDS = {1: "verification_reminder", 2: "verification_nudge_2", 3: "verification_nudge_3"}
+
 
 def _utc_naive(value: datetime) -> datetime:
     return value.astimezone(timezone.utc).replace(tzinfo=None)
@@ -71,6 +85,47 @@ def run_due_email_jobs(db: Session, now: datetime | None = None) -> dict[str, in
     warned: set[str] = set()
     result.update(run_deletion_warnings(db, current, warned))
     result.update(run_verification_reminders(db, current, skip=warned))
+    result.update(run_promo_ending_mails(db, current))
+    return result
+
+
+# Hinweis vor dem Ende des geschenkten Premiums (app/promo.py): so viele Tage
+# vorher, damit niemand von den wiederkehrenden Grenzen überrascht wird.
+PROMO_ENDING_NOTICE = timedelta(days=7)
+
+
+def run_promo_ending_mails(db: Session, current: datetime) -> dict[str, int]:
+    """Eine Mail je Konto, eine Woche bevor das geschenkte Premium endet.
+
+    Nicht an Konten, die inzwischen ein Kauf-Abo haben (dann ändert sich für
+    sie nichts) oder deren Adresse unbestätigt ist.
+    """
+    result = {"promo_ending_mailed": 0}
+    candidates = (
+        db.query(User)
+        .filter(
+            User.deleted_at.is_(None),
+            User.is_banned.is_(False),
+            User.email_verified_at.isnot(None),
+            User.promo_premium_until.isnot(None),
+            User.promo_premium_until > current,
+            User.promo_premium_until <= current + PROMO_ENDING_NOTICE,
+        )
+        .all()
+    )
+    for user in candidates:
+        if user.is_subscribed or user.has_store_premium:
+            continue
+        key = f"promo_ende:{user.id}:{user.promo_premium_until.isoformat()}"
+        if sent_at(db, key) is not None:
+            continue
+        ende = user.promo_premium_until.date()
+
+        def senden(user=user, ende=ende) -> bool:
+            return mailer.send_promo_ending(user.email, user.name, ende, user.language)
+
+        if send_once(db, key, "promo_premium_ending", senden) and sent_at(db, key):
+            result["promo_ending_mailed"] += 1
     return result
 
 
@@ -261,6 +316,17 @@ def run_verification_reminders(
             step_req.status.value if step_req else "none",
             step, "photos" if missing else "ok",
         ])
+        if (
+            step == "selfie"
+            and step_req is req
+            and (req is None or req.status == VerificationStatus.in_progress)
+            and user.valid_photos
+            and frist.required_since_registration(user)
+        ):
+            if _send_nudge(db, user, current, missing, alter_schluessel=key):
+                result["verification_reminded"] += 1
+            continue
+
         versendet = []
         erste_mail = sent_at(db, key)
         if erste_mail is not None and (
@@ -291,6 +357,47 @@ def run_verification_reminders(
             result["verification_reminded"] += 1
 
     return result
+
+
+def _send_nudge(
+    db: Session, user: User, current: datetime, missing: int, alter_schluessel: str
+) -> bool:
+    """Die nächste fällige Mail der Folge "Fotos da, Prüfung nie begonnen".
+
+    Höchstens eine je Lauf. Die Schlüssel hängen nur am Konto, nicht am
+    Vorgang: Wer zwischendurch die Prüfung öffnet, ohne das Selfie zu machen
+    (Vorgang in_progress), bekommt die Folge nicht von vorn. Mail 1 gilt auch
+    als verschickt, wenn vor dem 11.12.2026 die alte einzelne Erinnerung
+    (``alter_schluessel``) rausging.
+    """
+    keys = {n: f"verify_nudge:{user.id}:{n}" for n in (1, 2, 3)}
+    gesendet = {n: sent_at(db, keys[n]) for n in (1, 2, 3)}
+    if gesendet[1] is None:
+        gesendet[1] = sent_at(db, alter_schluessel)
+    faellig = next((n for n in (1, 2, 3) if gesendet[n] is None), None)
+    if faellig is None:
+        return False
+    if faellig > 1 and gesendet[faellig - 1] > current - NUDGE_GAP_BEFORE[faellig]:
+        return False
+
+    loeschdatum = None
+    if faellig == 3:
+        loeschdatum = frist.deletion_date(frist.deadline_start(db, user))
+
+    versendet = []
+    promo_laeuft = promo.active(db)
+
+    def senden() -> bool:
+        ok = mailer.send_verification_nudge(
+            user.email, user.name, faellig, missing, user.language,
+            gym=user.gym, deletion_date=loeschdatum, promo=promo_laeuft,
+        )
+        if ok:
+            versendet.append(True)
+        return ok
+
+    send_once(db, keys[faellig], NUDGE_KINDS[faellig], senden)
+    return bool(versendet)
 
 
 def _new_waiting_count(db: Session, user: User, since: datetime) -> int:

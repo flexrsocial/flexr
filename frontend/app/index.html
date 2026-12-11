@@ -2660,7 +2660,7 @@
      laufen synchron und damit vor dem DOMContentLoaded, bei dem FlexrI18n die
      data-i18n-Knoten uebersetzt. -->
 <script src="/i18n.js?v=7"></script>
-<script src="/app/i18n-app.js?v=52"></script>
+<script src="/app/i18n-app.js?v=53"></script>
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Zum Inhalt springen</a>
 <div class="app" id="app">
 
@@ -5915,7 +5915,9 @@
     // Laufendes Premium: Ein Stripe-Abo beendet der Server mit der Loeschung,
     // ein Store-Abo kann er nicht kuendigen - das muss vorher gesagt werden.
     const aboHinweis = $('deleteSubHint');
-    if(isPremium()){
+    // Geschenktes Premium (Pruefungs-Aktion) hat nichts zu kuendigen.
+    const nurGeschenkt = !!(membership && membership.promo_premium_until && !membership.has_stripe_subscription);
+    if(isPremium() && !nurGeschenkt){
       const ueberStripe = !!(membership && membership.has_stripe_subscription);
       aboHinweis.textContent = t(ueberStripe ? 'del.subStripe' : 'del.subStore');
       aboHinweis.style.display = '';
@@ -6097,7 +6099,12 @@
       // Store-Kauf (App Store/Google Play): das Web-Portal kann so ein Abo
       // nicht verwalten, siehe renderSubscriptionRow() - der Hover-Text
       // sagt, wo es stattdessen geht. Bei Stripe-Kauf bleibt es ohne Titel.
-      if(membership && !membership.has_stripe_subscription){
+      if(membership && membership.promo_premium_until && !membership.has_stripe_subscription){
+        // Geschenkt nach bestandener Pruefung (Aktion) - laeuft von selbst ab.
+        pill.title = t('acct.promoUntil', {
+          date: new Date(parseServerDate(membership.promo_premium_until)).toLocaleDateString(dateLocale()),
+        });
+      }else if(membership && !membership.has_stripe_subscription){
         pill.title = t('acct.subStoreHint');
       }
       return;

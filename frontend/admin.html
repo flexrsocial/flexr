@@ -97,6 +97,8 @@
   .stat-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:14px; margin-bottom:8px; }
   .stat-card{ background:var(--surface); border:1px solid var(--steel); border-radius:14px; padding:18px 20px; }
   .stat-card .val{ font-family:'Oswald'; font-size:32px; color:var(--plate); }
+  .stat-link{ font:inherit; color:inherit; text-align:left; cursor:pointer; }
+  @media (hover:hover){ .stat-link:hover{ border-color:var(--plate); } }
   .stat-card .lbl{ font-size:12px; color:var(--chalk-dim); text-transform:uppercase; letter-spacing:0.04em; margin-top:4px; }
 
   /* Aufgaben-Panel */
@@ -457,6 +459,7 @@
           <option value="">Verifizierung: alle</option>
           <option value="true">Nur abgelehnte</option>
           <option value="false">Ohne abgelehnte</option>
+          <option value="nie">Prüfung nie begonnen</option>
         </select>
       </div>
       <div id="usersTableWrap"><div class="loading">Lädt …</div></div>
@@ -550,6 +553,6 @@
   </div>
 </div>
 
-<script src="/admin.js?v=8"></script>
+<script src="/admin.js?v=10"></script>
 </body>
 </html>

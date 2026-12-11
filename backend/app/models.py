@@ -371,6 +371,12 @@ class User(Base):
     # Berechtigung hier trotzdem von selbst, statt auf ewig offen zu stehen.
     store_premium_until = Column(DateTime, nullable=True)
 
+    # Geschenktes Premium aus der Aktion "3 Monate Premium nach bestandener
+    # Prüfung, erste 100 Konten" (seit 11.12.2026, app/promo.py). Läuft wie
+    # ein Store-Abo einfach ab - ohne Kündigung, ohne Folgekosten. Der
+    # Nachweis, wer es bekam (und damit die Zählung), steht in promo_grants.
+    promo_premium_until = Column(DateTime, nullable=True)
+
     # Nachweis-Zeitstempel der ausdrücklichen Einwilligung nach Art. 9 Abs. 2
     # lit. a DSGVO zur Verarbeitung der aus gender/interest ableitbaren sexuellen
     # Orientierung. Die versionierte Fassung steht zusätzlich in ``consents``;
@@ -607,7 +613,12 @@ class User(Base):
         """
         if not settings.premium_enabled:
             return False
-        return bool(self.is_subscribed) or self.has_store_premium
+        return bool(self.is_subscribed) or self.has_store_premium or self.has_promo_premium
+
+    @property
+    def has_promo_premium(self) -> bool:
+        """Läuft geschenktes Premium aus der Prüfungs-Aktion (app/promo.py)?"""
+        return self.promo_premium_until is not None and self.promo_premium_until > utcnow()
 
     @property
     def is_messaging_muted(self) -> bool:
@@ -1480,3 +1491,21 @@ class PushToken(Base):
     web_auth = Column(String(64), nullable=True)
     created_at = Column(DateTime, nullable=False, default=utcnow)
     last_seen = Column(DateTime, nullable=False, default=utcnow)
+
+
+class PromoGrant(Base):
+    """Nachweis einer Premium-Schenkung aus einer Aktion (app/promo.py).
+
+    Eigene Tabelle statt nur der Spalte am Konto: Die Zahl der vergebenen
+    Plätze ("erste 100") muss stehen bleiben, auch wenn ein beschenktes Konto
+    später gelöscht wird. Dann wird ``user_id`` leer (SET NULL) - übrig bleibt
+    nur, dass ein Platz vergeben war, ohne Bezug zu einer Person.
+    """
+    __tablename__ = "promo_grants"
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    campaign = Column(String(40), nullable=False, index=True)
+    granted_at = Column(DateTime, nullable=False, default=utcnow)
+    premium_until = Column(DateTime, nullable=False)
+

@@ -325,6 +325,7 @@
     // dahinter passiert, sagt das Stripe-Portal bzw. acct.subStoreHint.
     'acct.subscription': 'Abo verwalten / kündigen',
     'acct.subStoreHint': 'Dein Abo läuft über den App Store bzw. Google Play — verwalten und kündigen lässt es sich nur dort.',
+    'acct.promoUntil': 'Premium geschenkt bis {date} – endet von selbst, ohne Kündigung und ohne Kosten.',
     'acct.privacy': 'Datenschutz &amp; Sicherheit',
     'acct.sectionSettings': 'Einstellungen',
     'acct.notificationsSub': 'Matches, neue Profile und Erinnerungen',
@@ -1012,6 +1013,7 @@
     'acct.notifications': 'Notifications',
     'acct.subscription': 'Manage / cancel subscription',
     'acct.subStoreHint': 'Your subscription runs through the App Store or Google Play — it can only be managed and cancelled there.',
+    'acct.promoUntil': 'Premium is a gift until {date} – it ends on its own, with no cancellation and no cost.',
     'acct.privacy': 'Privacy &amp; safety',
     'acct.sectionSettings': 'Settings',
     'acct.notificationsSub': 'Matches, new profiles and reminders',
