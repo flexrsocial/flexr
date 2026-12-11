@@ -567,7 +567,12 @@ def restore_key_register(
         )
     except restore_keys.RestoreKeyError as err:
         db.rollback()
-        logger.info("Restore Key fuer Konto %s abgelehnt: %s", current_user.id, err)
+        # WARNING statt INFO: Hier fragt ein angemeldetes Konto aus der
+        # eigenen App - eine Ablehnung ist ein Fehler bei uns, kein Angriff.
+        # Auf INFO landete der Grund nicht im Journal; bis 11.12.2026 scheiterte
+        # so jede Anlage in der Produktion (0 gespeicherte Schluessel), ohne
+        # dass zu sehen war, woran.
+        logger.warning("Restore Key fuer Konto %s abgelehnt: %s", current_user.id, err)
         raise HTTPException(400, "Wiederherstellungsschlüssel ungültig.")
     return RestoreKeyRegisterResponse(credential_id=entry.credential_id)
 

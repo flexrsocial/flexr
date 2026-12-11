@@ -288,6 +288,19 @@ def test_fremde_app_beim_anlegen(client):
     assert _keys() == []
 
 
+def test_abgelehnte_anlage_landet_mit_grund_im_log(client, caplog):
+    """Der Grund muss im Journal stehen (WARNING) - auf INFO war er in der
+    Produktion unsichtbar, waehrend jede Anlage scheiterte."""
+    import logging
+
+    headers = register_user(client, "restore.log@example.com")
+    with caplog.at_level(logging.WARNING, logger="app.routers.auth"):
+        _, resp = _anlegen(client, headers, auth=FakeAuthenticator(origin="https://evil.example"))
+    assert resp.status_code == 400
+    treffer = [r for r in caplog.records if r.levelno == logging.WARNING and "abgelehnt" in r.getMessage()]
+    assert treffer and "nicht zugelassen" in treffer[0].getMessage()
+
+
 def test_falsche_rp_id_beim_anlegen(client):
     headers = register_user(client, "restore.rpid@example.com")
     _, resp = _anlegen(client, headers, auth=FakeAuthenticator(rp_id="evil.example"))

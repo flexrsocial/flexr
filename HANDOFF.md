@@ -32,6 +32,26 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
 
+> **Sitzung 11.12.2026: Durchgang Website, Admin-Daten, Logs.**
+> - **Restore Keys (Android) scheitern in Produktion bei jeder Anlage:**
+>   `POST /api/auth/restore-key` 6/6 mit 400 in 7 Tagen, `restore_credentials`
+>   leer. Der Grund wurde nur auf INFO geloggt (nicht im Journal) - jetzt
+>   WARNING. **Nächster Schritt:** nach dem nächsten Versuch
+>   `journalctl -u flexr-api | grep "Restore Key"` lesen und die Ursache
+>   (Ursprung? rpIdHash? CBOR?) beheben. Frist Play-Vorgabe April 2027.
+> - `sitemap.xml`: `lastmod` für Start, FAQ und alle Rechtstexte (de/en) auf
+>   die letzte echte Inhaltsänderung gezogen (reine `legal.css?v=`-Wechsel
+>   zählen nicht).
+> - Geprüft ohne Befund: 88 URLs ohne toten Link, Mobil 375 px ohne Überlauf,
+>   Security-Header, keine 5xx in 7 Tagen, alle Timer `success`, Backend 894
+>   Tests grün.
+> - Beobachtung Daten: 10 von 32 Konten haben nie eine Prüfung begonnen
+>   (Löschwarn-Mails gehen raus), Like-Ziel Nr. 1 ist seit 12.09. inaktiv
+>   (Deck kennt keinen Inaktivitätsfilter), 1 Nachricht in 30 Tagen.
+> - Auf dem VPS liegen noch alte Builds öffentlich: `dl-4d1db9c4c735b680/`
+>   (2.7.22 AAB+APK), `dl-55c7b649c2b26e7f/` (AAB vom 21.09.) - Löschen
+>   nur nach Rückfrage.
+
 > **Sitzung 24.11.2026 (8): Hero Entwurf B.** Aufzählung unter dem Hero und
 > Hinweissatz ersetzt durch Kurzfakten-Zeile (`hero.fact1-4`: Kostenlos | Nach
 > Gym & Umkreis | Jedes Profil geprüft | Ab 18), „In deiner Nähe“-Schild durch
