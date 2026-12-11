@@ -64,7 +64,9 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 >   Store-Warnung. AAB `release-2.7.49/flexr-2.7.49-161.aab` (gitignored),
 >   8.939.614 Bytes, SHA-256 `bff8e708…ed1f012b`, versionName im Manifest
 >   2.7.49, Upload-Key `BC:64:AD:3F:…:79:80`; 111 Unit-Tests grün (neu
->   `PromoPremiumMappingTest`). **Noch hochladen** (Play Console). iOS auf
+>   `PromoPremiumMappingTest`). **Noch hochladen** (Play Console);
+>   Versionshinweise DE/EN lokal in `android/store/store-texte.md` (gitignored; 2.7.49, auch
+>   für iOS 2.4.22). Backend/Web live mit Commit `d2462fd`. iOS auf
 >   Linux geschrieben, **nicht compilerverifiziert** (siehe ios/HANDOFF.md).
 > - **AGB 7 f „Aktionen mit geschenktem Premium“**, Fassung **2026-12-12**
 >   (`legal.TERMS_VERSION`, Web de/en, Kurzfassung in beiden Apps). Zugunsten
