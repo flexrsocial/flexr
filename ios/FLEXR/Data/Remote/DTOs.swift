@@ -271,6 +271,8 @@ struct MembershipStatusDTO: Decodable {
     let storeProductId: String?
     let betaActive: Bool?
     let hasStripeSubscription: Bool?
+    /// Geschenktes Premium aus der Prüfungs-Aktion (seit 12.12.2026): bis wann.
+    let promoPremiumUntil: String?
     let priceCents: Int?
     let currency: String?
     let freeDailyLikes: Int?

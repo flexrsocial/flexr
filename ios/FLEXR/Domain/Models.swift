@@ -203,6 +203,9 @@ struct Membership: Hashable, Sendable {
     let betaActive: Bool
     /// Ein Stripe-Abo, das gekündigt werden können muss.
     let hasStripeSubscription: Bool
+    /// Geschenktes Premium (Aktion "Premium nach bestandener Prüfung", seit
+    /// 12.12.2026): bis wann. Dann gibt es nichts zu kündigen.
+    var promoPremiumUntil: Date? = nil
     let priceCents: Int
     let currency: String
     let freeDailyLikes: Int
@@ -233,6 +236,7 @@ struct Membership: Hashable, Sendable {
             storeProductID: storeProductID,
             betaActive: betaActive,
             hasStripeSubscription: hasStripeSubscription,
+            promoPremiumUntil: promoPremiumUntil,
             priceCents: priceCents,
             currency: currency,
             freeDailyLikes: freeDailyLikes,

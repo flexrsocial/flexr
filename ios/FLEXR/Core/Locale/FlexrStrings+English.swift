@@ -395,6 +395,7 @@ extension FlexrStrings {
             Unmatch someone to free up a slot.
             """,
         .accountSectionSubscription: "Subscription",
+        .accountPromoUntil: "FLEXR Premium is a gift until %@ – it ends on its own, with no cancellation and no cost.",
         .accountManageSubscription: "Manage / cancel subscription",
         .accountRadiusCapped: "Without FLEXR Premium the search reaches %d km.",
         .accountRadiusFree: """

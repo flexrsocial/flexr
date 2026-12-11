@@ -872,7 +872,19 @@ fun AccountScreen(
         // Bequemlichkeitsfrage: Bei einem Play-Kauf ist Google der Haendler,
         // wir koennten das Abo gar nicht beenden. Gibt es nichts zu verwalten,
         // bleibt der Abschnitt ganz weg statt als leere Ueberschrift dazustehen.
-        membership?.let { status ->
+        // Geschenktes Premium (Pruefungs-Aktion): nichts zu verwalten, nur
+        // sagen, bis wann es laeuft - es endet von selbst.
+        membership?.takeIf { it.promoPremiumUntil != null && !it.hasStripeSubscription }?.let { status ->
+            Spacer(Modifier.height(28.dp))
+            SectionTitle(stringResource(R.string.account_section_subscription))
+            Text(
+                stringResource(R.string.account_promo_until, ServerTime.formatDay(status.promoPremiumUntil!!)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.chalkDim,
+                modifier = Modifier.padding(vertical = 12.dp, horizontal = 2.dp),
+            )
+        }
+        membership?.takeUnless { it.promoPremiumUntil != null && !it.hasStripeSubscription }?.let { status ->
             val verwaltung: (() -> Unit)? = when {
                 // Im Browser ueber Stripe gekauft: unser Portal.
                 status.hasStripeSubscription -> viewModel::openBillingPortal
@@ -994,7 +1006,10 @@ fun AccountScreen(
     if (state.deleteDialogVisible) {
         // Laufendes Premium: Ein Stripe-Abo beendet der Server mit der
         // Loeschung, ein Store-Abo kann er nicht kuendigen.
-        val aboHinweis = membership?.takeIf { it.isPremium }?.let { status ->
+        // Geschenktes Premium hat nichts zu kuendigen - kein Hinweis.
+        val aboHinweis = membership?.takeIf {
+            it.isPremium && !(it.promoPremiumUntil != null && !it.hasStripeSubscription)
+        }?.let { status ->
             stringResource(
                 if (status.hasStripeSubscription) R.string.delete_sub_stripe else R.string.delete_sub_store,
             )

@@ -517,3 +517,27 @@ def test_herkunft_aus_den_fingerprints():
     ))
     assert erwartet in restore_keys.allowed_origins()
     assert len(restore_keys.allowed_origins()) == 2
+
+
+@pytest.mark.parametrize("schreibweise", ["standard", "gepolstert"])
+def test_ursprung_in_anderer_base64_schreibweise_wird_angenommen(client, schreibweise):
+    """Derselbe Zertifikats-Hash, nur anders geschrieben (Standard-Base64 mit
+    + und / bzw. mit =-Auffuellung) ist dieselbe App (seit 12.12.2026)."""
+    prefix = restore_keys.APK_ORIGIN_PREFIX
+    tail = ORIGIN[len(prefix):]
+    if schreibweise == "standard":
+        tail = tail.replace("-", "+").replace("_", "/")
+    else:
+        tail = tail + "=" * (-len(tail) % 4)
+    headers = register_user(client, f"ursprung-{schreibweise}@example.com")
+    _, resp = _anlegen(client, headers, auth=FakeAuthenticator(origin=prefix + tail))
+    assert resp.status_code == 200, resp.text
+
+
+def test_fremder_hash_bleibt_abgelehnt_auch_in_standard_schreibweise(client):
+    import base64 as b64
+
+    fremd = restore_keys.APK_ORIGIN_PREFIX + b64.b64encode(b"\xfb" * 32).decode()
+    headers = register_user(client, "fremd-std@example.com")
+    _, resp = _anlegen(client, headers, auth=FakeAuthenticator(origin=fremd))
+    assert resp.status_code == 400

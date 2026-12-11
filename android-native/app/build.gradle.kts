@@ -377,8 +377,11 @@ android {
         // Orange wie im Deck (in 2.7.46 dort noch weiss).
         // 160/2.7.48 am 24.11.2026: letzte Kartenverlaeufe flach (Deck-Karte,
         // Match-Liste, Offene Likes).
-        versionCode = 160
-        versionName = "2.7.48"
+        // 161/2.7.49 am 12.12.2026: geschenktes Premium (Pruefungs-Aktion) -
+        // Konto zeigt "geschenkt bis", kein Abo-Verwalten, kein Store-Hinweis
+        // beim Loeschen.
+        versionCode = 161
+        versionName = "2.7.49"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

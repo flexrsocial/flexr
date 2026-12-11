@@ -124,6 +124,7 @@ fun MembershipStatusDto.toDomain() = Membership(
     storeProductId = storeProductId,
     betaActive = betaActive,
     hasStripeSubscription = hasStripeSubscription,
+    promoPremiumUntil = ServerTime.parse(promoPremiumUntil),
     priceCents = priceCents,
     currency = currency,
     freeDailyLikes = freeDailyLikes,

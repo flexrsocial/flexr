@@ -119,7 +119,7 @@ enum L: Hashable, Sendable, CaseIterable {
     // Konto
     case accountSectionProfile, accountSectionPhotos
     case accountSectionSubscription
-    case accountManageSubscription, accountRadiusHint, accountRadiusCapped
+    case accountManageSubscription, accountPromoUntil, accountRadiusHint, accountRadiusCapped
     case accountRadiusBoost
     case accountRadiusFree
 

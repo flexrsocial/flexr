@@ -34,6 +34,7 @@ Abweichungen von einem Passkey-Server, beide von Google so vorgegeben:
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import json
 import secrets
@@ -242,6 +243,27 @@ def allowed_origins() -> set[str]:
     return origins
 
 
+APK_ORIGIN_PREFIX = "android:apk-key-hash:"
+
+
+def _normalize_origin(origin: str) -> str:
+    """Den Zertifikats-Hash im Ursprung auf base64url ohne Auffuellung
+    bringen. Seit 12.12.2026: Beide Fingerprints enthalten ein Zeichen, das
+    in Standard-Base64 ``+`` statt ``-`` heisst - schreibt ein Geraet den
+    Hash so, waere dieselbe App sonst abgelehnt worden. Verglichen werden
+    die Bytes, nicht die Schreibweise; an der Pruefung aendert das nichts."""
+    if not origin.startswith(APK_ORIGIN_PREFIX):
+        return origin.rstrip("=")
+    tail = origin[len(APK_ORIGIN_PREFIX):].rstrip("=")
+    try:
+        raw = base64.b64decode(
+            tail.replace("-", "+").replace("_", "/") + "=" * (-len(tail) % 4), validate=True
+        )
+    except (ValueError, binascii.Error):
+        return origin.rstrip("=")
+    return APK_ORIGIN_PREFIX + b64url_encode(raw)
+
+
 def _rp_id_hash() -> bytes:
     return hashlib.sha256(settings.webauthn_rp_id.encode("ascii")).digest()
 
@@ -274,7 +296,7 @@ def _parse_client_data(raw: bytes, expected_type: str) -> dict:
         raise RestoreKeyError("clientDataJSON kein Objekt")
     if client_data.get("type") != expected_type:
         raise RestoreKeyError("falscher clientData-Typ")
-    origin = str(client_data.get("origin", "")).rstrip("=")
+    origin = _normalize_origin(str(client_data.get("origin", "")))
     if origin not in allowed_origins():
         raise RestoreKeyError(f"Ursprung {origin!r} nicht zugelassen")
     package = client_data.get("androidPackageName")

@@ -58,15 +58,24 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 >   ohne Abo-Warnung (`acct.promoUntil`, `i18n-app.js?v=53`, `sw.js` v74).
 >   **Admin:** Kachel „Premium geschenkt · n Plätze frei“, Pille „Premium
 >   (Aktion)“ in Liste/Detail (`admin.js?v=10`).
-> - **Offen (Apps):** Android/iOS werten `promo_premium_until` noch nicht
->   aus. Premium wirkt dort (Grenzen kommen vom Server), aber der Abo-Eintrag
->   im Konto führt bei einem Geschenk ins Leere (Android: Play-Abos, iOS:
->   Abo-Abschnitt) und der Lösch-Dialog warnt vor einem Store-Abo. Mit der
->   nächsten App-Fassung `promoPremiumUntil` ins DTO und dort wie Stripe/
->   Store unterscheiden.
-> - Rechtstexte unverändert: AGB 7 (Gratiskonto wird nie von selbst ein Abo)
->   passt; vor öffentlicher Bewerbung der Aktion eine Zeile „Aktionen“ in
->   den AGB erwägen.
+> - **Apps (erledigt, 12.12.2026 später):** Android **2.7.49 / 161** und iOS
+>   **2.4.22** lesen `promo_premium_until`: Konto zeigt „FLEXR Premium
+>   geschenkt bis …“ statt „Abo verwalten“, Android-Lösch-Dialog ohne
+>   Store-Warnung. AAB `release-2.7.49/flexr-2.7.49-161.aab` (gitignored),
+>   8.939.614 Bytes, SHA-256 `bff8e708…ed1f012b`, versionName im Manifest
+>   2.7.49, Upload-Key `BC:64:AD:3F:…:79:80`; 111 Unit-Tests grün (neu
+>   `PromoPremiumMappingTest`). **Noch hochladen** (Play Console). iOS auf
+>   Linux geschrieben, **nicht compilerverifiziert** (siehe ios/HANDOFF.md).
+> - **AGB 7 f „Aktionen mit geschenktem Premium“**, Fassung **2026-12-12**
+>   (`legal.TERMS_VERSION`, Web de/en, Kurzfassung in beiden Apps). Zugunsten
+>   der Nutzer → nach Punkt 18 keine Zustimmung nötig; neue Fassung gilt für
+>   neue Registrierungen (Consent-Log), Bestandskonten werden nicht gefragt.
+> - **Restore Key:** Ursprung `android:apk-key-hash:` wird jetzt
+>   schreibweisen-unabhängig verglichen (`restore_keys._normalize_origin`:
+>   Standard- oder URL-Base64, mit/ohne `=`). Beide Fingerprints enthalten
+>   ein Zeichen, das sich zwischen den Alphabeten unterscheidet - Verdacht
+>   auf die Ursache der 6/6 Ablehnungen, **nicht bestätigt**. Bei der
+>   nächsten Anlage `journalctl -u flexr-api | grep "Restore Key"` lesen.
 
 > **Sitzung 11.12.2026 (2): Erinnerungsfolge, Deck, Admin-Kachel, alte Builds.**
 > - **Mail-Folge „Fotos da, Prüfung nie begonnen“** (`email_jobs._send_nudge`,

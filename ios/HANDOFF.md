@@ -1,10 +1,24 @@
 # HANDOFF — native iOS-App
 
-Stand: **22.10.2026**, Version 2.4.16. Für Aufbau, Build-Befehle und die
+Stand: **12.12.2026**, Version 2.4.22. Für Aufbau, Build-Befehle und die
 Migrationstabelle siehe [README.md](README.md) — hier steht nur, was daraus
 *nicht* hervorgeht.
 
 ---
+
+## Geschenktes Premium, AGB 7 f, 12.12.2026 (2.4.22) — **nicht compilerverifiziert**
+
+Version 2.4.21 → **2.4.22**. Auf Linux geschrieben, nicht in Xcode gebaut.
+
+* **Premium-Aktion des Servers** (erste 100 geprüfte Konten, 3 Monate):
+  `MembershipStatusDTO.promoPremiumUntil` → `Membership.promoPremiumUntil`
+  (`var … = nil`, auch in `withLikesRemaining` durchgereicht). Im Konto
+  zeigt `subscriptionSection` dann nur „FLEXR Premium geschenkt bis …“
+  (`.accountPromoUntil`, `ServerTime.formatDay`) statt „Abo verwalten“, das
+  sonst in Apples Abo-Verwaltung ins Leere führte. Einen Abo-Hinweis im
+  Lösch-Dialog hat iOS nicht.
+* **AGB 7 (`LegalContent.swift`):** Satz zu Aktionen mit geschenktem Premium,
+  wie Web-AGB 7 f (Fassung 2026-12-12).
 
 ## Neues Passwort in der App, Deck-Kopf wie im Web, 22.10.2026 (2.4.16) — **nicht compilerverifiziert**
 

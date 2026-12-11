@@ -319,6 +319,8 @@ data class MembershipStatusDto(
     /** Traegt FLEXR noch das Beta-Abzeichen? Eigener Schalter des Servers. */
     @SerialName("beta_active") val betaActive: Boolean = true,
     @SerialName("has_stripe_subscription") val hasStripeSubscription: Boolean = false,
+    /** Geschenktes Premium aus der Pruefungs-Aktion: bis wann (sonst null). */
+    @SerialName("promo_premium_until") val promoPremiumUntil: String? = null,
     @SerialName("price_cents") val priceCents: Int = 1000,
     @SerialName("currency") val currency: String = "EUR",
     @SerialName("free_daily_likes") val freeDailyLikes: Int = 20,

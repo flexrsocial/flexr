@@ -223,6 +223,12 @@ data class Membership(
     val betaActive: Boolean,
     /** Ein Stripe-Abo, das gekuendigt werden koennen muss. */
     val hasStripeSubscription: Boolean,
+    /**
+     * Geschenktes Premium (Aktion "Premium nach bestandener Pruefung", seit
+     * 12.12.2026): bis wann. Dann gibt es nichts zu kuendigen - weder Stripe
+     * noch Play.
+     */
+    val promoPremiumUntil: Instant? = null,
     val priceCents: Int,
     val currency: String,
     val freeDailyLikes: Int,

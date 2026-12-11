@@ -220,7 +220,11 @@ enum LegalContent {
                     + "(ganz Österreich und Deutschland), auch ohne Premium. Die Aktion hat "
                     + "kein festes Enddatum; beenden wir sie, gilt wieder der Suchumkreis bis "
                     + "50 km, und wir kündigen das wie eine Senkung einer Grenze nach "
-                    + "Punkt 18 vorher an.",
+                    + "Punkt 18 vorher an. Aktionen: Gelegentlich schenken wir Premium "
+                    + "für eine begrenzte Zeit, etwa den ersten Konten, die die Prüfung "
+                    + "bestehen. Einen Anspruch darauf gibt es nicht; geschenktes Premium "
+                    + "kostet nichts, wird nicht zum Abo und endet von selbst - eine Woche "
+                    + "vorher sagen wir per E-Mail Bescheid.",
                 "FLEXR Premium ist ein freiwilliges Zusatzpaket um 10 € pro Monat. Es "
                     + "hebt die Grenzen aus lit. b auf und enthält zusätzlich: sehen, wer "
                     + "geliket hat, das Zurücknehmen des letzten Swipes, den vollen "

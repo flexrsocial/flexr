@@ -327,7 +327,18 @@ struct AccountView: View {
     /// statt als leere Überschrift dazustehen.
     @ViewBuilder
     private func subscriptionSection(_ model: AccountModel) -> some View {
-        if let membership = model.membership, membership.hasStripeSubscription || membership.isPremium {
+        if let membership = model.membership, let bis = membership.promoPremiumUntil,
+           !membership.hasStripeSubscription {
+            // Geschenktes Premium (Prüfungs-Aktion): nichts zu verwalten,
+            // nur sagen, bis wann es läuft - es endet von selbst.
+            VStack(alignment: .leading, spacing: 0) {
+                SectionTitle(text: s(.accountSectionSubscription)).padding(.top, 28)
+                Text(s(.accountPromoUntil, ServerTime.formatDay(bis)))
+                    .font(.subheadline)
+                    .foregroundStyle(FlexrColor.chalkDim)
+                    .padding(.vertical, 12)
+            }
+        } else if let membership = model.membership, membership.hasStripeSubscription || membership.isPremium {
             VStack(alignment: .leading, spacing: 0) {
                 SectionTitle(text: s(.accountSectionSubscription)).padding(.top, 28)
 

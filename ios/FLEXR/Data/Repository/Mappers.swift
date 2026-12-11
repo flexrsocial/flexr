@@ -109,6 +109,7 @@ extension MembershipStatusDTO {
             storeProductID: storeProductId,
             betaActive: betaActive ?? true,
             hasStripeSubscription: hasStripeSubscription ?? isSubscribed ?? false,
+            promoPremiumUntil: promoPremiumUntil.flatMap(ServerTime.parse),
             priceCents: priceCents ?? 1000,
             currency: currency ?? "EUR",
             freeDailyLikes: freeDailyLikes ?? 20,

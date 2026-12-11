@@ -398,6 +398,7 @@ extension FlexrStrings {
             Löse ein Match auf, dann wird ein Platz frei.
             """,
         .accountSectionSubscription: "Aboverwaltung",
+        .accountPromoUntil: "FLEXR Premium geschenkt bis %@ – endet von selbst, ohne Kündigung und ohne Kosten.",
         .accountManageSubscription: "Abo verwalten / kündigen",
         .accountRadiusCapped: "Ohne FLEXR Premium reicht die Suche bis %d km.",
         .accountRadiusFree: """
