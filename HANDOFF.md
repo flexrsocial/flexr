@@ -1,6 +1,6 @@
 # FLEXR — Handoff für ein anderes Gerät / Claude Code
 
-Stand: **24.11.2026**
+Stand: **12.12.2026**
 
 ## ⚠️ Dringend zu prüfen: SSH-Zugang zum VPS hat sich geändert (21.09.2026)
 
@@ -46,7 +46,9 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 >   (`release-2.7.50/emulator-siegel.png`). AAB
 >   `release-2.7.50/flexr-2.7.50-163.aab`, 8.955.534 Bytes, SHA-256
 >   `079ef1b4…fcf09d8a`, Upload-Key `BC:64:AD:3F:…:79:80`; 114 Unit-Tests grün,
->   Lint 0 Fehler. **Noch hochladen.**
+>   Lint 0 Fehler. **Noch hochladen.** Versionshinweise DE/EN (auch für iOS
+>   2.4.23) in `android/store/store-texte.md` (gitignored), Abschnitt 2.7.50 –
+>   enthält den Inhalt von 2.7.49 und nennt die 100 Plätze.
 > - **iOS 2.4.23:** gleiches Design (`WavyCircle`-Shape, Zeichen einzeln auf
 >   dem Kreis, Drehung abgeschaltet bei „Bewegung reduzieren“), **nicht
 >   compilerverifiziert**.
