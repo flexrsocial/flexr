@@ -177,8 +177,31 @@
   }
   function stop(){ if(timer){ clearInterval(timer); timer = null; } }
 
+  /* Web-App: Der Link zeigt auf /app/#registrieren - auf derselben Seite
+     aendert das nur den Hash, und die App wertet ihn nur beim Laden aus.
+     Deshalb hier direkt den Reiter "Registrieren" oeffnen (derselbe Knopf
+     wie oben in der Karte) und am Handy zum Formular scrollen. */
+  function openRegister(e){
+    var link = e.target.closest && e.target.closest('[data-promo-seal="side"] a.ps-card');
+    if(!link) return;
+    var tab = document.getElementById('btnGoRegister');
+    if(!tab) return;   // ausserhalb der Web-App: normaler Link
+    e.preventDefault();
+    tab.click();
+    // Erst nach dem Bildschirmwechsel scrollen: showScreen() springt selbst
+    // nach oben und wuerde ein sofortiges Scrollen wieder aufheben.
+    setTimeout(function(){
+      var screen = document.getElementById('screen-onboard');
+      if(screen && screen.getBoundingClientRect().top > window.innerHeight * 0.6){
+        var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        screen.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth', block: 'start' });
+      }
+    }, 80);
+  }
+
   function init(){
     injectStyle();
+    document.addEventListener('click', openRegister);
     load();
     start();
     document.addEventListener('visibilitychange', function(){
