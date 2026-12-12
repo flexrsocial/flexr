@@ -1,10 +1,22 @@
 # HANDOFF — native iOS-App
 
-Stand: **12.12.2026**, Version 2.4.22. Für Aufbau, Build-Befehle und die
+Stand: **12.12.2026**, Version 2.4.23. Für Aufbau, Build-Befehle und die
 Migrationstabelle siehe [README.md](README.md) — hier steht nur, was daraus
 *nicht* hervorgeht.
 
 ---
+
+## Siegel Premium-Aktion, 12.12.2026 (2.4.23) — **nicht compilerverifiziert**
+
+* `UI/Components/PromoSeal.swift`: oranges Siegel mit Livezähler aus
+  `GET /api/billing/promo` (`FlexrAPI.promoStatus`, `PromoStatusDTO`,
+  `PromoStatus`, `BillingRepository.promoStatus`). Auf `RegisterView` unter dem
+  Kopf und auf `VerificationGateView` (nicht freigeschaltet). `.task(id:
+  scenePhase)` fragt jede Minute neu, nur im Vordergrund; ohne laufende
+  Aktion zeichnet es nichts. Container ist ein `VStack`, kein `Group` (ein
+  leerer `Group` startete das `.task` nie).
+* Schlüssel `.promoSeal*` (de/en), Tests in `DTOMappingTests`.
+* Beim ersten Mac-Build prüfen: `AttributedString`-Schrift in `highlighted`.
 
 ## Geschenktes Premium, AGB 7 f, 12.12.2026 (2.4.22) — **nicht compilerverifiziert**
 

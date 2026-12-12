@@ -1539,6 +1539,7 @@
     grid-template-areas:
       "title demo"
       "sub demo"
+      "promo promo"
       "dl dl"
       "usps usps";
     column-gap:clamp(18px,3vw,34px); align-items:center;
@@ -1570,6 +1571,7 @@
       grid-template-areas:
         "title"
         "sub"
+        "promo"
         "dl"
         "usps";
     }
@@ -1577,6 +1579,8 @@
   }
 
   .landing-hero h1{ grid-area:title; }
+  /* Aktions-Aufkleber (promo-seal.js): leicht schraeg, mit Luft fuer die Drehung. */
+  .landing-hero .hero-promo{ grid-area:promo; margin:22px 0 4px 4px; }
   .landing-hero .hero-sub{ grid-area:sub; }
   .hero-usps{ grid-area:usps; }
   /* iPhone-Knopf und rechts daneben "Fuer Android - Bei Google Play" (seit
@@ -1720,6 +1724,7 @@
       grid-template-areas:
         "title demo"
         "sub sub"
+        "promo promo"
         "usps usps"
         "dl dl";
       column-gap:16px;
@@ -2661,7 +2666,7 @@
      data-i18n-Knoten uebersetzt. -->
 <script src="/i18n.js?v=7"></script>
 <script src="/app/i18n-app.js?v=53"></script>
-<script src="/promo-seal.js?v=1" defer></script>
+<script src="/promo-seal.js?v=3" defer></script>
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Zum Inhalt springen</a>
 <div class="app" id="app">
 
@@ -2691,6 +2696,10 @@
         Dating für Leute, die auch montags Beintag machen. Finde Menschen,
         die Training genauso ernst nehmen wie du – in deinem Gym und in deiner Nähe.
       </p>
+      <!-- Premium-Aktion mit Livezaehler (promo-seal.js, seit 12.12.2026) in der
+           Textspalte statt in der Registrierungskarte. Leer, solange keine
+           Aktion laeuft. -->
+      <div class="promo-seal hero-promo" data-promo-seal="side"></div>
       <!-- Kurzfakten wie auf flexr.social (Hero Entwurf B, 24.11.2026) statt der
            drei Aufzaehlungspunkte. Klasse hero-usps bleibt wegen grid-area. -->
       <ul class="hero-usps fact-row">
@@ -2888,9 +2897,6 @@
            Vorher klebten drei Zeilen Text mit und kosteten am Handy rund
            80px vom Formular. -->
       <p class="journey-note journey-info reg-intro" id="regJourneyInfo" data-i18n="journey.regInfo">Nach dem Profil bestätigst du deine E-Mail und machst ein Selfie und ein Foto deines Ausweises – das dauert zusammen etwa 5 Minuten.</p>
-      <!-- Premium-Aktion mit Livezaehler (promo-seal.js); nur im ersten Schritt
-           wie die uebrige Einleitung (reg-intro). -->
-      <div class="promo-seal reg-intro" data-promo-seal="register"></div>
 
       <!-- Drei Schritte statt eines langen Formulars (14.10.2026): Jeder ist
            etwa so hoch wie der Login, die Seite bleibt am Desktop praktisch

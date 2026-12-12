@@ -6,6 +6,7 @@ import flexr.social.app.data.remote.dto.CheckoutRequestDto
 import flexr.social.app.data.remote.dto.GooglePurchaseRequestDto
 import flexr.social.app.data.remote.dto.StorePurchaseResultDto
 import flexr.social.app.domain.model.Membership
+import flexr.social.app.domain.model.PromoStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,9 @@ class BillingRepository @Inject constructor(
     fun clear() {
         _membership.value = null
     }
+
+    /** Stand der Premium-Aktion, ohne Anmeldung abrufbar (Siegel). */
+    suspend fun promoStatus(): PromoStatus = apiCall { api.getPromoStatus() }.toDomain()
 
     /**
      * Restliche Likes nachziehen, ohne `/api/billing/status` erneut zu holen.

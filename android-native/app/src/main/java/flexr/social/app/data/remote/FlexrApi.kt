@@ -3,6 +3,7 @@ package flexr.social.app.data.remote
 import flexr.social.app.data.remote.dto.AddPhotoRequestDto
 import flexr.social.app.data.remote.dto.EmailChangeRequestDto
 import flexr.social.app.data.remote.dto.OkResponseDto
+import flexr.social.app.data.remote.dto.PromoStatusDto
 import flexr.social.app.data.remote.dto.PasswordChangeRequestDto
 import flexr.social.app.data.remote.dto.PasswordForgotRequestDto
 import flexr.social.app.data.remote.dto.PasswordResetRequestDto
@@ -272,6 +273,10 @@ interface FlexrApi {
 
     @GET("api/billing/status")
     suspend fun getMembershipStatus(): MembershipStatusDto
+
+    /** Restplaetze der Premium-Aktion, ohne Anmeldung (Siegel, seit 12.12.2026). */
+    @GET("api/billing/promo")
+    suspend fun getPromoStatus(): PromoStatusDto
 
     @POST("api/billing/checkout")
     suspend fun createCheckout(@Body body: CheckoutRequestDto): CheckoutUrlDto

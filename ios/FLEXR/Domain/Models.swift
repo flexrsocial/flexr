@@ -181,6 +181,28 @@ struct PushNotification: Identifiable, Hashable, Sendable {
 /// in dem ein freigeschaltetes Konto die App nicht benutzen darf. Was Premium
 /// zusätzlich kann und wo die Grenzen des kostenlosen Kontos liegen,
 /// entscheidet ausschließlich der Server.
+/// Öffentlicher Stand der Premium-Aktion (erste N geprüfte Konten bekommen
+/// Premium geschenkt, backend/app/promo.py). Grundlage für das Siegel mit
+/// Livezähler auf Registrierung und Freischalt-Bildschirm.
+struct PromoStatus: Hashable, Sendable {
+    let active: Bool
+    let slotsTotal: Int
+    let slotsLeft: Int
+    let months: Int
+
+    /// Siegel zeigen? Ohne laufende Aktion verschwindet es von selbst.
+    var visible: Bool { active && slotsLeft > 0 && slotsTotal > 0 && months > 0 }
+
+    /// Restplätze, nie mehr als insgesamt (falls die Grenze gesenkt wurde).
+    var left: Int { min(max(slotsLeft, 0), max(slotsTotal, 0)) }
+
+    /// Anteil freier Plätze für den Balken, mindestens ein Strich.
+    var fraction: Double {
+        guard slotsTotal > 0 else { return 0 }
+        return min(max(Double(left) / Double(slotsTotal), 0.02), 1)
+    }
+}
+
 struct Membership: Hashable, Sendable {
     /// Läuft ein Premium-Abo? Nur wahr, wenn Premium scharf geschaltet ist.
     let isPremium: Bool

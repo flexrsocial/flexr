@@ -80,6 +80,11 @@ final class BillingRepository {
         self.api = api
     }
 
+    /// Stand der Premium-Aktion, ohne Anmeldung abrufbar (Siegel).
+    func promoStatus() async throws -> PromoStatus {
+        try await api.promoStatus().toDomain()
+    }
+
     @discardableResult
     func refresh() async throws -> Membership {
         let status = try await api.membershipStatus().toDomain()

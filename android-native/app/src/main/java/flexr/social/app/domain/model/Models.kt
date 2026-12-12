@@ -191,6 +191,28 @@ data class PushNotification(
  * zusaetzlich kann und wo die Grenzen des kostenlosen Kontos liegen, entscheidet
  * ausschliesslich der Server.
  */
+/**
+ * Oeffentlicher Stand der Premium-Aktion (erste N gepruefte Konten bekommen
+ * Premium geschenkt, backend/app/promo.py). Grundlage fuer das Siegel mit
+ * Livezaehler auf Registrierung und Freischalt-Bildschirm.
+ */
+data class PromoStatus(
+    val active: Boolean,
+    val slotsTotal: Int,
+    val slotsLeft: Int,
+    val months: Int,
+) {
+    /** Siegel zeigen? Ohne laufende Aktion verschwindet es von selbst. */
+    val visible: Boolean get() = active && slotsLeft > 0 && slotsTotal > 0 && months > 0
+
+    /** Restplaetze, nie mehr als insgesamt (falls die Grenze gesenkt wurde). */
+    val left: Int get() = slotsLeft.coerceIn(0, slotsTotal.coerceAtLeast(0))
+
+    /** Anteil freier Plaetze fuer den Balken, mindestens ein Strich. */
+    val fraction: Float get() =
+        if (slotsTotal <= 0) 0f else (left.toFloat() / slotsTotal).coerceIn(0.02f, 1f)
+}
+
 data class Membership(
     /** Laeuft ein Premium-Abo? Nur wahr, wenn Premium scharf geschaltet ist. */
     val isPremium: Boolean,

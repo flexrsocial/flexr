@@ -26,6 +26,7 @@ import flexr.social.app.data.remote.dto.LoginRequestDto
 import flexr.social.app.data.remote.dto.MarkDeliveredRequestDto
 import flexr.social.app.data.remote.dto.MatchDto
 import flexr.social.app.data.remote.dto.MembershipStatusDto
+import flexr.social.app.data.remote.dto.PromoStatusDto
 import flexr.social.app.data.remote.dto.MessageDto
 import flexr.social.app.data.remote.dto.ModerationNoticeDto
 import flexr.social.app.data.remote.dto.MyProfileDto
@@ -199,6 +200,8 @@ open class FakeFlexrApi : FlexrApi {
 
     override suspend fun getMembershipStatus(): MembershipStatusDto =
         nichtVorgesehen("getMembershipStatus")
+
+    override suspend fun getPromoStatus(): PromoStatusDto = nichtVorgesehen("getPromoStatus")
 
     override suspend fun createCheckout(body: CheckoutRequestDto): CheckoutUrlDto =
         nichtVorgesehen("createCheckout")

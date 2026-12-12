@@ -304,6 +304,15 @@ data class AddPhotoRequestDto(
  * genau daran waere die Fassung 2.5.5 gescheitert, haetten wir die Altfelder
  * unten einfach entfernt.
  */
+/** `GET /api/billing/promo` - oeffentlicher Stand der Premium-Aktion. */
+@Serializable
+data class PromoStatusDto(
+    val active: Boolean = false,
+    @SerialName("slots_total") val slotsTotal: Int = 0,
+    @SerialName("slots_left") val slotsLeft: Int = 0,
+    val months: Int = 0,
+)
+
 @Serializable
 data class MembershipStatusDto(
     @SerialName("is_premium") val isPremium: Boolean = false,

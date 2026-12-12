@@ -6,6 +6,7 @@ import flexr.social.app.data.remote.dto.GymDto
 import flexr.social.app.data.remote.dto.IncomingLikesDto
 import flexr.social.app.data.remote.dto.MatchDto
 import flexr.social.app.data.remote.dto.MembershipStatusDto
+import flexr.social.app.data.remote.dto.PromoStatusDto
 import flexr.social.app.data.remote.dto.MessageDto
 import flexr.social.app.data.remote.dto.MyProfileDto
 import flexr.social.app.data.remote.dto.PhotoDto
@@ -15,6 +16,7 @@ import flexr.social.app.data.remote.dto.VerificationStatusDto
 import flexr.social.app.domain.model.AgeCheck
 import flexr.social.app.domain.model.Gender
 import flexr.social.app.domain.model.Gym
+import flexr.social.app.domain.model.PromoStatus
 import flexr.social.app.domain.model.IncomingLikes
 import flexr.social.app.domain.model.MatchSummary
 import flexr.social.app.domain.model.Membership
@@ -184,4 +186,11 @@ fun AgeCheckResponseDto.toDomain() = AgeCheck(
     eligible = eligible,
     age = age,
     message = message,
+)
+
+fun PromoStatusDto.toDomain() = PromoStatus(
+    active = active,
+    slotsTotal = slotsTotal,
+    slotsLeft = slotsLeft,
+    months = months,
 )

@@ -197,6 +197,11 @@ struct FlexrAPI {
         try await client.send(.get, "api/billing/status")
     }
 
+    /// Restplätze der Premium-Aktion, ohne Anmeldung (Siegel, seit 12.12.2026).
+    func promoStatus() async throws -> PromoStatusDTO {
+        try await client.send(.get, "api/billing/promo")
+    }
+
     func createCheckout(_ body: CheckoutRequestDTO) async throws -> CheckoutUrlDTO {
         try await client.send(.post, "api/billing/checkout", body: body)
     }

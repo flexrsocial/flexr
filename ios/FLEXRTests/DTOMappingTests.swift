@@ -232,4 +232,20 @@ final class DTOMappingTests: XCTestCase {
         XCTAssertFalse(VerificationStatus(raw: "submitted").needsDocument)
         XCTAssertEqual(VerificationStatus(raw: "irgendwas"), .none)
     }
+
+    // Siegel mit Livezähler (GET /api/billing/promo, seit 12.12.2026)
+    func testPromoStatusWirdGelesen() throws {
+        let json = #"{"active": true, "slots_total": 100, "slots_left": 97, "months": 3}"#
+        let status = try decoder.decode(PromoStatusDTO.self, from: Data(json.utf8)).toDomain()
+        XCTAssertTrue(status.visible)
+        XCTAssertEqual(status.left, 97)
+        XCTAssertEqual(status.fraction, 0.97, accuracy: 0.001)
+    }
+
+    func testPromoSiegelVerschwindetOhnePlaetze() {
+        XCTAssertFalse(PromoStatus(active: true, slotsTotal: 100, slotsLeft: 0, months: 3).visible)
+        XCTAssertFalse(PromoStatus(active: false, slotsTotal: 100, slotsLeft: 50, months: 3).visible)
+        XCTAssertEqual(PromoStatus(active: true, slotsTotal: 100, slotsLeft: 1, months: 3).fraction, 0.02, accuracy: 0.001)
+        XCTAssertEqual(PromoStatus(active: true, slotsTotal: 50, slotsLeft: 80, months: 3).left, 50)
+    }
 }

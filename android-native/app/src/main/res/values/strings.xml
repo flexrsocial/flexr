@@ -689,4 +689,18 @@
     <string name="journey_review">Prüfung</string>
     <string name="journey_a11y">Schritt %1$d von %2$d bis zur Freischaltung</string>
     <string name="journey_register_note">%1$d von %2$d Angaben. Danach bestätigst du deine E-Mail und machst ein Selfie und ein Foto deines Ausweises – das dauert zusammen etwa 5 Minuten.</string>
+    <!-- Siegel mit Livezaehler der Premium-Aktion (ui/components/PromoSeal.kt, seit 12.12.2026) -->
+    <string name="promo_seal_eyebrow">Aktion · nur %1$d Plätze</string>
+    <string name="promo_seal_live">Live</string>
+    <string name="promo_seal_head">%1$d Monate Premium gratis</string>
+    <plurals name="promo_seal_count">
+        <item quantity="one">Nur noch %1$d Platz frei</item>
+        <item quantity="other">Noch %1$d von %2$d Plätzen frei</item>
+    </plurals>
+    <plurals name="promo_seal_a11y">
+        <item quantity="one">%1$d Monate Premium gratis: nur noch %2$d Platz frei</item>
+        <item quantity="other">%1$d Monate Premium gratis: noch %2$d von %3$d Plätzen frei</item>
+    </plurals>
+    <string name="promo_seal_fine">Für die ersten %1$d Konten nach bestandener Prüfung. Endet automatisch – kein Abo, keine Kosten.</string>
+    <string name="promo_seal_fine_gate">Schließ deine Prüfung ab, solange Plätze frei sind. Das Premium endet nach %1$d Monaten von selbst – kein Abo, keine Kosten.</string>
 </resources>

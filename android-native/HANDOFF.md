@@ -10,6 +10,16 @@ hier steht nur, was daraus *nicht* hervorgeht.
 
 ---
 
+## Siegel Premium-Aktion, 12.12.2026 (2.7.50 / 162)
+
+* `ui/components/PromoSeal.kt`: oranges Siegel mit Livezähler aus
+  `GET /api/billing/promo` (`FlexrApi.getPromoStatus`, `PromoStatusDto`,
+  `PromoStatus`, `BillingRepository.promoStatus`, `PromoSealViewModel`).
+  Auf `RegisterScreen` unter der `JourneyBar` und auf
+  `VerificationGateScreen` (nicht freigeschaltet). `repeatOnLifecycle(RESUMED)`
+  fragt jede Minute; ohne laufende Aktion zeichnet es nichts.
+* Strings `promo_seal_*` (Plurals für „1 Platz“), Test `PromoSealMappingTest`.
+
 ## Deck-Kopf wie im Web, 22.10.2026 (2.7.41)
 
 **Version 2.7.41 / 153** - ersetzt 2.7.40 / 152 (die ging dem Nutzer schon

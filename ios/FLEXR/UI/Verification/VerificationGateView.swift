@@ -250,6 +250,11 @@ struct VerificationGateView: View {
                         .padding(.top, 40)
                 } else {
                     step(model)
+                    // Premium-Aktion mit Livezähler, solange das Konto nicht
+                    // freigeschaltet ist; zeichnet nichts ohne laufende Aktion.
+                    if !model.isActivated {
+                        PromoSeal(variant: .gate, topPadding: 18)
+                    }
                     FieldError(message: model.error)
                 }
 

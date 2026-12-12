@@ -92,6 +92,17 @@ extension MyProfileDTO {
     }
 }
 
+extension PromoStatusDTO {
+    func toDomain() -> PromoStatus {
+        PromoStatus(
+            active: active ?? false,
+            slotsTotal: slotsTotal ?? 0,
+            slotsLeft: slotsLeft ?? 0,
+            months: months ?? 0
+        )
+    }
+}
+
 extension MembershipStatusDTO {
     func toDomain() -> Membership {
         // Die Standardwerte gelten nur, wenn der Server ein Feld gar nicht

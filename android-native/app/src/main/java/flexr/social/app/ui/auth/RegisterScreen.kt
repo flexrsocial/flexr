@@ -72,6 +72,8 @@ import flexr.social.app.ui.components.PhotoGridEditor
 import flexr.social.app.core.media.ImageProcessor
 import flexr.social.app.ui.components.PhotoSlot
 import flexr.social.app.ui.components.PostalCodeField
+import flexr.social.app.ui.components.PromoSeal
+import flexr.social.app.ui.components.PromoSealVariant
 import flexr.social.app.ui.navigation.LegalDocument
 import java.time.Instant
 import java.time.LocalDate
@@ -132,6 +134,8 @@ fun RegisterScreen(
             ),
         )
         Spacer(Modifier.height(18.dp))
+        // Premium-Aktion mit Livezaehler; zeichnet nichts, wenn keine laeuft.
+        PromoSeal(PromoSealVariant.REGISTER, Modifier.padding(bottom = 18.dp))
 
         FieldAnchor(RegisterField.EMAIL, state) {
             FlexrTextField(

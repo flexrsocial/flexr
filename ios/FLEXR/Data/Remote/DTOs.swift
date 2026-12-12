@@ -259,6 +259,14 @@ struct AddPhotoRequestDTO: Encodable {
 /// **Jedes Feld ist optional.** Ein Server, der eines noch nicht liefert, darf
 /// die App nicht am Dekodieren hindern — genau daran wäre eine ältere Fassung
 /// gescheitert, hätten wir die Altfelder unten einfach entfernt.
+/// `GET /api/billing/promo` - öffentlicher Stand der Premium-Aktion.
+struct PromoStatusDTO: Decodable {
+    let active: Bool?
+    let slotsTotal: Int?
+    let slotsLeft: Int?
+    let months: Int?
+}
+
 struct MembershipStatusDTO: Decodable {
     let isPremium: Bool?
     let premiumEnabled: Bool?

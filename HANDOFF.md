@@ -32,6 +32,31 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
 
+> **Sitzung 12.12.2026 (3): Siegel umgestaltet, Apps.** Auf Wunsch des
+> Betreibers vollflächig **orange** (`--plate`, dunkle Schrift `#191008`) statt
+> Lime-Rahmen: Kopfzeile „Aktion · nur 100 Plätze · ● Live“, Schlagzeile
+> „3 Monate Premium gratis“, große Restzahl, Balken, Kleintext.
+> - **Landing:** nicht mehr unter den Knöpfen, sondern als leicht schräger
+>   Aufkleber **über den Profilkarten** (`.hero-aside` > `.hero-promo` +
+>   `.hero-visual`), mit „Platz sichern →“.
+> - **Web-App:** raus aus der Registrierungskarte, jetzt in der **linken
+>   Textspalte** (`.landing-hero`, Grid-Fläche `promo`, Variante `side`, nur
+>   ausgeloggt sichtbar). Freischalt-Bildschirm (`gate`) unverändert in der Karte.
+>   `promo-seal.js?v=3`, `sw.js` v77.
+> - **Android 2.7.50 / 162:** `ui/components/PromoSeal.kt` (+ `PromoSealViewModel`,
+>   `BillingRepository.promoStatus`, `FlexrApi.getPromoStatus`), auf
+>   Registrierung (unter der Fortschrittsleiste) und Freischalt-Bildschirm;
+>   fragt jede Minute neu, solange der Bildschirm sichtbar ist. Neu
+>   `PromoSealMappingTest`.
+>   AAB `release-2.7.50/flexr-2.7.50-162.aab` (gitignored), 8.947.494 Bytes,
+>   SHA-256 `16c76ac8…fd955744`, Upload-Key `BC:64:AD:3F:…:79:80`; 114
+>   Unit-Tests grün, Lint 0 Fehler. **Noch hochladen** (ersetzt 2.7.49/161,
+>   falls die noch nicht hochgeladen war).
+> - **iOS 2.4.23:** `UI/Components/PromoSeal.swift`, gleiche Stellen, **nicht
+>   compilerverifiziert** (Linux). Neue Tests in `DTOMappingTests`.
+> - In den Apps gibt es keine linke Textspalte – dort bleibt das Siegel auf
+>   dem Registrierungsbildschirm.
+
 > **Sitzung 12.12.2026 (2): Siegel mit Livezähler für die Premium-Aktion.**
 > Entscheidung des Betreibers: Die **echte Restzahl** wird öffentlich gezeigt
 > (bewusst gegen die frühere Linie „keine Nutzerzahlen“; die Zahl verrät, wie

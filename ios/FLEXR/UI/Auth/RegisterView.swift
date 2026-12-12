@@ -67,6 +67,9 @@ struct RegisterView: View {
                 )
                 .padding(.top, 24)
 
+                // Premium-Aktion mit Livezähler; zeichnet nichts, wenn keine läuft.
+                PromoSeal(variant: .register, topPadding: 18)
+
                 FlexrTextField(
                     text: $model.email,
                     label: s(.fieldEmail),

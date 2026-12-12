@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import flexr.social.app.R
 import flexr.social.app.ui.components.JourneyBar
 import flexr.social.app.ui.components.JourneyStep
+import flexr.social.app.ui.components.PromoSeal
+import flexr.social.app.ui.components.PromoSealVariant
 import flexr.social.app.core.designsystem.component.Eyebrow
 import flexr.social.app.core.designsystem.component.FieldError
 import flexr.social.app.core.designsystem.component.FlexrButton
@@ -161,6 +163,12 @@ fun VerificationGateScreen(
                     reason = state.verification?.reason,
                     onContinue = onStartSelfies,
                 )
+            }
+
+            // Premium-Aktion mit Livezaehler, solange das Konto nicht
+            // freigeschaltet ist; zeichnet nichts, wenn keine Aktion laeuft.
+            if (!state.isActivated) {
+                PromoSeal(PromoSealVariant.GATE, Modifier.padding(top = 18.dp))
             }
 
             FieldError(state.error)

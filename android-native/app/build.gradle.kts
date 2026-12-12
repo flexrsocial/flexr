@@ -380,8 +380,10 @@ android {
         // 161/2.7.49 am 12.12.2026: geschenktes Premium (Pruefungs-Aktion) -
         // Konto zeigt "geschenkt bis", kein Abo-Verwalten, kein Store-Hinweis
         // beim Loeschen.
-        versionCode = 161
-        versionName = "2.7.49"
+        // 162/2.7.50 am 12.12.2026: Siegel mit Livezaehler der Premium-Aktion
+        // auf Registrierung und Freischalt-Bildschirm (ui/components/PromoSeal.kt).
+        versionCode = 162
+        versionName = "2.7.50"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
