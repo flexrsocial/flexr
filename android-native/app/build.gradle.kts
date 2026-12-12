@@ -382,7 +382,9 @@ android {
         // beim Loeschen.
         // 162/2.7.50 am 12.12.2026: Siegel mit Livezaehler der Premium-Aktion
         // auf Registrierung und Freischalt-Bildschirm (ui/components/PromoSeal.kt).
-        versionCode = 162
+        // 163/2.7.50 am 12.12.2026: Siegel neu wie im Web (Lime-Stempel mit
+        // umlaufender Schrift auf dunkler Karte); 162 blieb unveroeffentlicht.
+        versionCode = 163
         versionName = "2.7.50"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -626,12 +626,12 @@
     <string name="journey_a11y">Step %1$d of %2$d until your account is unlocked</string>
     <string name="journey_register_note">%1$d of %2$d details. After that you confirm your email and take a selfie and a photo of your ID – about 5 minutes in total.</string>
     <!-- Promo seal with live counter (ui/components/PromoSeal.kt, since 12.12.2026) -->
-    <string name="promo_seal_eyebrow">Offer · only %1$d spots</string>
-    <string name="promo_seal_live">Live</string>
-    <string name="promo_seal_head">%1$d months Premium free</string>
-    <plurals name="promo_seal_count">
-        <item quantity="one">Only %1$d spot left</item>
-        <item quantity="other">%1$d of %2$d spots left</item>
+    <string name="promo_seal_live">live</string>
+    <string name="promo_seal_ring">"Premium free · only %1$d spots · "</string>
+    <string name="promo_seal_months">months</string>
+    <plurals name="promo_seal_label">
+        <item quantity="one">spot left</item>
+        <item quantity="other">spots left</item>
     </plurals>
     <plurals name="promo_seal_a11y">
         <item quantity="one">%1$d months Premium free: only %2$d spot left</item>

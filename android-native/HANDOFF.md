@@ -10,9 +10,12 @@ hier steht nur, was daraus *nicht* hervorgeht.
 
 ---
 
-## Siegel Premium-Aktion, 12.12.2026 (2.7.50 / 162)
+## Siegel Premium-Aktion, 12.12.2026 (2.7.50 / 163)
 
-* `ui/components/PromoSeal.kt`: oranges Siegel mit Livezähler aus
+* Design wie im Web: Lime-Stempel (Canvas, gewellter Rand, umlaufende
+  Schrift per `drawTextOnPath`, dreht in 40 s) auf dunkler Karte, große
+  Restzahl, 20 Striche. 162 (oranges Siegel) blieb unveröffentlicht.
+* `ui/components/PromoSeal.kt`: Siegel mit Livezähler aus
   `GET /api/billing/promo` (`FlexrApi.getPromoStatus`, `PromoStatusDto`,
   `PromoStatus`, `BillingRepository.promoStatus`, `PromoSealViewModel`).
   Auf `RegisterScreen` unter der `JourneyBar` und auf

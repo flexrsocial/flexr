@@ -32,6 +32,25 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
 
+> **Sitzung 12.12.2026 (5): Siegel in den Apps wie im Web, Klick in der
+> Web-App.**
+> - **Web-App:** Klick aufs Siegel in der linken Spalte öffnet den Reiter
+>   „Registrieren“ (`#btnGoRegister`) und scrollt am Handy zum Formular. Vorher
+>   änderte der Link `/app/#registrieren` auf derselben Seite nur den Hash, den
+>   die App nur beim Laden auswertet. `promo-seal.js?v=5`, `sw.js` v79.
+>   Achtung beim Testen: Der Service Worker liefert ein Skript mit gleicher
+>   `?v=` aus seinem Cache – bei jeder Änderung die Nummer erhöhen.
+> - **Android 2.7.50 / 163** (162 bleibt unveröffentlicht): Lime-Stempel per
+>   Canvas (gewellter Rand, `drawTextOnPath` mit Oswald, dreht in 40 s), dunkle
+>   Karte, große Restzahl, 20 Striche. Im Emulator geprüft
+>   (`release-2.7.50/emulator-siegel.png`). AAB
+>   `release-2.7.50/flexr-2.7.50-163.aab`, 8.955.534 Bytes, SHA-256
+>   `079ef1b4…fcf09d8a`, Upload-Key `BC:64:AD:3F:…:79:80`; 114 Unit-Tests grün,
+>   Lint 0 Fehler. **Noch hochladen.**
+> - **iOS 2.4.23:** gleiches Design (`WavyCircle`-Shape, Zeichen einzeln auf
+>   dem Kreis, Drehung abgeschaltet bei „Bewegung reduzieren“), **nicht
+>   compilerverifiziert**.
+
 > **Sitzung 12.12.2026 (4): Siegel (Web) neu gestaltet.** Wunsch: „nicht nur
 > Orange, organischer“. Jetzt ein runder **Lime-Stempel** (gewellter Rand, 18
 > Wellen, umlaufende Schrift „Premium gratis · nur 100 Plätze“, die sich
@@ -40,8 +59,7 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 > live“ mit Lime-Punkt, Stand als 20 Striche (frei = Kreide, vergeben = Stahl),
 > Kleintext, „Platz sichern →“ in Orange. Die Eyebrow-Kopfzeile ist weg
 > (DESIGN.md verbietet sie). Nur `promo-seal.js?v=4` + Abstände in
-> `index.html`/`app/index.html`, `sw.js` v78. **Apps noch im orangen Design
-> von (3)** – 2.7.50/2.4.23 vor dem Hochladen angleichen, falls gewünscht.
+> `index.html`/`app/index.html`, `sw.js` v78. Apps siehe (5).
 
 > **Sitzung 12.12.2026 (3): Siegel umgestaltet, Apps.** Auf Wunsch des
 > Betreibers vollflächig **orange** (`--plate`, dunkle Schrift `#191008`) statt

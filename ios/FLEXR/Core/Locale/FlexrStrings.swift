@@ -122,7 +122,7 @@ enum L: Hashable, Sendable, CaseIterable {
     case accountManageSubscription, accountPromoUntil, accountRadiusHint, accountRadiusCapped
 
     // Siegel der Premium-Aktion (UI/Components/PromoSeal.swift)
-    case promoSealEyebrow, promoSealLive, promoSealHead, promoSealCount, promoSealCountOne
+    case promoSealRing, promoSealMonths, promoSealLabel, promoSealLabelOne, promoSealLive
     case promoSealA11y, promoSealA11yOne, promoSealFine, promoSealFineGate
     case accountRadiusBoost
     case accountRadiusFree
