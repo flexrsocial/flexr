@@ -20,22 +20,22 @@
 
   var TEXT = {
     de: {
-      eyebrow: 'Aktion · nur {total} Plätze',
-      live: 'Live',
-      head: '{months} Monate Premium gratis',
-      count: 'Noch <b>{left}</b> von {total} Plätzen frei',
-      one: 'Nur noch <b>1</b> Platz frei',
+      ring: 'Premium gratis · nur {total} Plätze · ',
+      months: 'Monate',
+      label: 'Plätze frei',
+      labelOne: 'Platz frei',
+      live: 'live',
       fine: 'Für die ersten {total} Konten nach bestandener Prüfung. Endet automatisch – kein Abo, keine Kosten.',
       gate: 'Schließ deine Prüfung ab, solange Plätze frei sind. Das Premium endet nach {months} Monaten von selbst – kein Abo, keine Kosten.',
       cta: 'Platz sichern',
       aria: '{months} Monate Premium gratis: noch {left} von {total} Plätzen frei'
     },
     en: {
-      eyebrow: 'Offer · only {total} spots',
-      live: 'Live',
-      head: '{months} months Premium free',
-      count: '<b>{left}</b> of {total} spots left',
-      one: 'Only <b>1</b> spot left',
+      ring: 'Premium free · only {total} spots · ',
+      months: 'months',
+      label: 'spots left',
+      labelOne: 'spot left',
+      live: 'live',
       fine: 'For the first {total} accounts that pass verification. Ends automatically – no subscription, no cost.',
       gate: 'Finish your verification while spots are left. Premium ends by itself after {months} months – no subscription, no cost.',
       cta: 'Claim your spot',
@@ -43,35 +43,65 @@
     }
   };
 
-  /* Vollflaechig im Marken-Orange (DESIGN.md Punkt 3: eine Markenfarbe,
-     vollflaechig statt Verlauf), dunkle Schrift wie auf den orangen Knoepfen.
-     Auf der Landingpage und in der Web-App-Spalte leicht schraeg wie ein
-     Aufkleber, passend zu den gedrehten Profilkarten. */
+  /* Gestaltung (DESIGN.md): Ein runder Lime-Stempel mit gewelltem Rand und
+     umlaufender Schrift ("gratis" ist bei uns Lime) klebt schraeg auf einer
+     flachen dunklen Karte. Die Restzahl steht gross in Oswald, der Stand als
+     Reihe aus 20 Strichen (frei = Kreide, vergeben = Stahl); Orange nur fuer die Aktion.
+     Keine Verlaeufe, kein Leuchten, keine Eyebrow-Zeile. */
   var CSS = '' +
     '.promo-seal:empty{display:none}' +
     '.promo-seal{display:block;max-width:360px}' +
-    '.ps-card{position:relative;display:block;text-decoration:none;color:#191008;background:#ff5a1f;' +
-      'border-radius:16px;padding:13px 16px 14px;box-shadow:0 14px 30px rgba(0,0,0,.38);' +
-      'transition:transform .25s ease,background-color .2s ease}' +
-    '.ps-tilt .ps-card{transform:rotate(-2.5deg)}' +
-    'a.ps-card:hover{background:#ff7a45}' +
-    '.ps-tilt a.ps-card:hover{transform:rotate(-1deg) translateY(-2px)}' +
-    'a.ps-card:focus-visible{outline:2px solid #ede9e2;outline-offset:3px}' +
-    '.ps-top{display:flex;justify-content:space-between;align-items:center;gap:10px;' +
-      'font-family:Oswald,sans-serif;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}' +
-    '.ps-live{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}' +
-    '.ps-dot{width:7px;height:7px;border-radius:50%;background:#191008;animation:psPulse 1.6s ease-in-out infinite}' +
-    '@keyframes psPulse{0%,100%{opacity:1}50%{opacity:.2}}' +
-    '@media (prefers-reduced-motion:reduce){.ps-dot{animation:none}.ps-card{transition:none}}' +
-    '.ps-head{display:block;font-family:Oswald,sans-serif;font-weight:700;text-transform:uppercase;' +
-      'font-size:25px;line-height:1.05;letter-spacing:.02em;margin:7px 0 6px}' +
-    '.ps-count{display:block;font-size:14.5px;font-weight:600}' +
-    '.ps-count b{font-family:Oswald,sans-serif;font-size:30px;line-height:1;font-weight:700;vertical-align:-3px;margin:0 1px}' +
-    '.ps-bar{display:block;height:6px;border-radius:3px;background:rgba(25,16,8,.2);margin:9px 0 8px;overflow:hidden}' +
-    '.ps-bar i{display:block;height:100%;background:#191008;border-radius:3px;transition:width .6s ease}' +
-    '.ps-fine{display:block;font-size:12px;line-height:1.4;color:rgba(25,16,8,.8)}' +
-    '.ps-cta{display:inline-block;margin-top:9px;font-family:Oswald,sans-serif;font-weight:700;font-size:13px;' +
-      'letter-spacing:.1em;text-transform:uppercase;border-bottom:2px solid #191008;padding-bottom:1px}';
+    '.ps-card{position:relative;display:block;text-decoration:none;color:#ede9e2;background:#1c1c1c;' +
+      'border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:16px 18px 15px 18px;' +
+      'box-shadow:0 18px 36px rgba(0,0,0,.4);transition:transform .3s ease,border-color .2s ease}' +
+    'a.ps-card:hover{border-color:rgba(255,90,31,.55)}' +
+    'a.ps-card:focus-visible{outline:2px solid #c7ff4a;outline-offset:3px}' +
+    '.ps-tilt .ps-card{transform:rotate(-1.5deg)}' +
+    '.ps-tilt a.ps-card:hover{transform:rotate(0) translateY(-2px)}' +
+    '.ps-head{display:flex;align-items:center;gap:14px}' +
+    '.ps-stamp{flex:0 0 auto;width:104px;height:104px;transform:rotate(-10deg);margin:-4px 0 -4px -4px}' +
+    '.ps-tilt .ps-stamp{width:132px;height:132px;margin:-46px 0 -10px -36px}' +
+    '.ps-stamp svg{display:block;width:100%;height:100%;overflow:visible}' +
+    '.ps-ring{transform-origin:60px 60px;animation:psSpin 40s linear infinite}' +
+    '@keyframes psSpin{to{transform:rotate(360deg)}}' +
+    '.ps-num{display:block;font-family:Oswald,sans-serif;font-weight:700;line-height:.9;letter-spacing:.01em}' +
+    '.ps-num b{font-size:54px;font-weight:700}' +
+    '.ps-num span{font-size:20px;color:#a8a49b;margin-left:3px}' +
+    '.ps-label{display:flex;align-items:center;gap:7px;margin-top:6px;font-family:Oswald,sans-serif;' +
+      'text-transform:uppercase;letter-spacing:.08em;font-size:13px;color:#ede9e2}' +
+    '.ps-label em{font-style:normal;color:#c7ff4a}' +
+    '.ps-dot{width:8px;height:8px;border-radius:50%;background:#c7ff4a;animation:psPulse 1.6s ease-in-out infinite}' +
+    '@keyframes psPulse{0%,100%{opacity:1}50%{opacity:.25}}' +
+    '@media (prefers-reduced-motion:reduce){.ps-ring,.ps-dot{animation:none}.ps-card{transition:none}}' +
+    '.ps-ticks{display:flex;gap:4px;margin:14px 0 10px}' +
+    '.ps-ticks i{flex:1;height:14px;border-radius:4px;background:#3a3a3a}' +
+    '.ps-ticks i.on{background:#ede9e2}' +
+    '.ps-fine{display:block;font-size:12px;line-height:1.45;color:#a8a49b}' +
+    '.ps-cta{display:inline-block;margin-top:10px;font-family:Oswald,sans-serif;font-weight:600;font-size:14px;' +
+      'letter-spacing:.08em;text-transform:uppercase;color:#ff5a1f}' +
+    'a.ps-card:hover .ps-cta{color:#ff7a45}';
+
+  /* Stempel als SVG: gewellter Rand (18 Wellen), umlaufende Schrift auf einem
+     Kreis, in der Mitte die Monate. Die Schrift dreht sich langsam. */
+  function stamp(T, vars){
+    var n = 18, pts = [], i, a, r;
+    for(i = 0; i <= 180; i++){
+      a = i / 180 * Math.PI * 2;
+      r = 57 + 2.6 * Math.cos(a * n);
+      pts.push((60 + r * Math.cos(a)).toFixed(2) + ' ' + (60 + r * Math.sin(a)).toFixed(2));
+    }
+    var ring = fill(T.ring, vars).toUpperCase();
+    var id = 'psr' + Math.random().toString(36).slice(2, 8);
+    return '<span class="ps-stamp" aria-hidden="true"><svg viewBox="0 0 120 120">' +
+      '<path d="M' + pts.join(' L') + 'Z" fill="#c7ff4a"/>' +
+      '<circle cx="60" cy="60" r="33" fill="none" stroke="#191008" stroke-opacity=".35" stroke-width="1"/>' +
+      '<defs><path id="' + id + '" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>' +
+      '<g class="ps-ring"><text fill="#191008" font-family="Oswald,sans-serif" font-weight="600" font-size="11" letter-spacing="1">' +
+        '<textPath href="#' + id + '" textLength="274" lengthAdjust="spacing">' + ring + '</textPath></text></g>' +
+      '<text x="60" y="66" text-anchor="middle" fill="#191008" font-family="Oswald,sans-serif" font-weight="700" font-size="38">' + vars.months + '</text>' +
+      '<text x="60" y="80" text-anchor="middle" fill="#191008" font-family="Oswald,sans-serif" font-weight="600" font-size="9.5" letter-spacing="1.4">' + T.months.toUpperCase() + '</text>' +
+    '</svg></span>';
+  }
 
   var state = null;          // letzte Antwort der API
   var timer = null;
@@ -102,17 +132,19 @@
       if(!on){ el.innerHTML = ''; return; }
       var left = Math.min(state.slots_left, state.slots_total);
       var vars = { left: left, total: state.slots_total, months: state.months };
-      var pct = Math.max(2, Math.round(left / state.slots_total * 100));
       var variant = el.getAttribute('data-promo-seal');
       var linked = variant === 'landing' || variant === 'side';
       el.classList.toggle('ps-tilt', linked);
-      var count = left === 1 ? T.one : fill(T.count, vars);
+      var on20 = Math.max(1, Math.ceil(left / state.slots_total * 20));
+      var ticks = '';
+      for(var k = 0; k < 20; k++) ticks += '<i' + (k < on20 ? ' class="on"' : '') + '></i>';
       var inner =
-        '<span class="ps-top"><span>' + fill(T.eyebrow, vars) + '</span>' +
-          '<span class="ps-live"><span class="ps-dot" aria-hidden="true"></span>' + T.live + '</span></span>' +
-        '<span class="ps-head">' + fill(T.head, vars) + '</span>' +
-        '<span class="ps-count">' + count + '</span>' +
-        '<span class="ps-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' +
+        '<span class="ps-head">' + stamp(T, vars) +
+          '<span><span class="ps-num"><b>' + left + '</b><span>/' + state.slots_total + '</span></span>' +
+          '<span class="ps-label"><span class="ps-dot" aria-hidden="true"></span>' +
+            (left === 1 ? T.labelOne : T.label) + ' · <em>' + T.live + '</em></span></span>' +
+        '</span>' +
+        '<span class="ps-ticks" aria-hidden="true">' + ticks + '</span>' +
         '<span class="ps-fine">' + fill(variant === 'gate' ? T.gate : T.fine, vars) + '</span>' +
         (linked ? '<span class="ps-cta" aria-hidden="true">' + T.cta + ' →</span>' : '');
       var aria = fill(T.aria, vars);

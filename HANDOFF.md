@@ -32,6 +32,17 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
 
+> **Sitzung 12.12.2026 (4): Siegel (Web) neu gestaltet.** Wunsch: „nicht nur
+> Orange, organischer“. Jetzt ein runder **Lime-Stempel** (gewellter Rand, 18
+> Wellen, umlaufende Schrift „Premium gratis · nur 100 Plätze“, die sich
+> langsam dreht; Mitte „3 Monate“) schräg auf einer **flachen dunklen Karte**
+> (`surface`, Haarlinie): Restzahl groß in Oswald („97/100“), „Plätze frei ·
+> live“ mit Lime-Punkt, Stand als 20 Striche (frei = Kreide, vergeben = Stahl),
+> Kleintext, „Platz sichern →“ in Orange. Die Eyebrow-Kopfzeile ist weg
+> (DESIGN.md verbietet sie). Nur `promo-seal.js?v=4` + Abstände in
+> `index.html`/`app/index.html`, `sw.js` v78. **Apps noch im orangen Design
+> von (3)** – 2.7.50/2.4.23 vor dem Hochladen angleichen, falls gewünscht.
+
 > **Sitzung 12.12.2026 (3): Siegel umgestaltet, Apps.** Auf Wunsch des
 > Betreibers vollflächig **orange** (`--plate`, dunkle Schrift `#191008`) statt
 > Lime-Rahmen: Kopfzeile „Aktion · nur 100 Plätze · ● Live“, Schlagzeile

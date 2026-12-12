@@ -329,8 +329,7 @@ main{ overflow-x:clip; }
 .hero-aside{ min-width:0; }
 /* Aktions-Aufkleber ueber den Karten: liegt mit dem unteren Rand leicht auf
    der hinteren Karte (z-index ueber allen drei), wie draufgeklebt. */
-.hero-promo{ position:relative; z-index:5; margin:0 auto -26px; width:100%; max-width:300px; }
-.hero-promo .ps-head{ font-size:23px; }
+.hero-promo{ position:relative; z-index:5; margin:18px 0 -22px 22px; width:calc(100% - 22px); max-width:300px; }
 .hero-visual{
   position:relative; min-height:440px; width:100%;
   filter:drop-shadow(0 24px 44px rgba(0,0,0,.38));
@@ -436,7 +435,7 @@ main{ overflow-x:clip; }
   .hero .cta-row .btn{ flex:1 1 auto; padding:16px 14px; text-align:center; white-space:nowrap; }
   .hero-grid{ grid-template-columns:1fr; gap:26px; }
   .hero-visual{ min-height:330px; max-width:340px; margin:0 auto; }
-  .hero-promo{ max-width:320px; margin-bottom:-14px; }
+  .hero-promo{ max-width:320px; margin:26px auto -12px; padding-left:22px; }
   .hero-profile{ width:190px; height:290px; }
   .hero-profile-main{ right:18px; top:24px; }
   .hero-profile-back{ left:20px; }
@@ -880,7 +879,7 @@ body.has-beta-bar footer{ padding-bottom:110px; }
      Datei und dem Woerterbuch in frontend/i18n-landing.js; die data-i18n-
      Auszeichnungen im Markup sind dessen Eingabe. -->
 <script src="/lang-switch.js?v=2" defer></script>
-<script src="/promo-seal.js?v=3" defer></script>
+<script src="/promo-seal.js?v=4" defer></script>
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Skip to content</a>
 
 <header class="top">
