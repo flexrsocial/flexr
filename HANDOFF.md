@@ -32,6 +32,27 @@ erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
 
+> **Sitzung 12.12.2026 (2): Siegel mit Livezähler für die Premium-Aktion.**
+> Entscheidung des Betreibers: Die **echte Restzahl** wird öffentlich gezeigt
+> (bewusst gegen die frühere Linie „keine Nutzerzahlen“; die Zahl verrät, wie
+> viele Konten seit Aktionsstart geprüft wurden). Mails nennen weiter keine Zahl.
+> - **API:** `GET /api/billing/promo` ohne Anmeldung → `{active, slots_total,
+>   slots_left, months}`, `Cache-Control: public, max-age=30`. `active` ist
+>   falsch bei Premium aus, 0 Plätzen oder `PROMO_PREMIUM_SLOTS=0`.
+> - **`frontend/promo-seal.js?v=1`** (gemeinsam für Landing und App): füllt
+>   jedes `[data-promo-seal]`, fragt jede Minute neu (nur bei sichtbarer
+>   Seite), Sprache aus `FlexrI18n` bzw. `<html lang>`, Einzahl bei 1 Platz.
+>   Ohne laufende Aktion bleibt das Element leer und unsichtbar – das Siegel
+>   **verschwindet also von selbst**, wenn die 100 Plätze weg sind.
+> - **Einbau:** Landing de/en unter den CTA-Knöpfen (verlinkt zur
+>   Registrierung, `en/index.html` neu erzeugt), Web-App im ersten
+>   Registrierungsschritt (`reg-intro`) und auf dem Freischalt-Bildschirm
+>   (`screen-verify-gate`, eigener Text „Prüfung abschließen, solange Plätze
+>   frei sind“). `sw.js` v75 (Skript in der Shell).
+> - **Apps (Android/iOS) zeigen das Siegel noch nicht** – nur Web.
+> - **Getestet:** 2 neue Tests in `test_promo_premium.py`; Vorschau mit
+>   Test-API: Desktop + 375 px, de/en, 97 → 1 → 0 Plätze, Sprachwechsel live.
+
 > **Sitzung 12.12.2026: Aktion „3 Monate Premium nach bestandener Prüfung“.**
 > Entscheidung des Betreibers: für alle Geschlechter, die ersten 100
 > freigeschalteten Konten (statt „50 Frauen“ - rechtlich heikel nach GlBG/AGG

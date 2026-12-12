@@ -1,16 +1,16 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from .. import clients, legal, mailer, premium
+from .. import clients, legal, mailer, premium, promo
 from ..config import settings
 from ..database import get_db
 from ..email_notifications import send_once
 from ..models import CheckoutConsent, User
-from ..schemas import CheckoutRequest, MembershipStatus
+from ..schemas import CheckoutRequest, MembershipStatus, PromoStatus
 from ..security import get_current_user
 from ..stripe_client import construct_webhook_event, create_checkout_session, create_portal_session
 
@@ -27,6 +27,26 @@ router = APIRouter(prefix="/api/billing", tags=["billing"])
 # beendet Stripe das Abo und schickt customer.subscription.deleted - erst das
 # entzieht den Zugang.
 ENTITLING_SUBSCRIPTION_STATUS = {"active", "trialing", "past_due"}
+
+
+@router.get("/promo", response_model=PromoStatus)
+def promo_status(response: Response, db: Session = Depends(get_db)):
+    """Restplätze der Premium-Aktion, ohne Anmeldung (Siegel mit Livezähler).
+
+    Kurz cachebar: Der Zähler fragt jede Minute neu, und ohne Konto gibt es
+    hier nichts Persönliches. Läuft die Aktion nicht (Premium aus, alle Plätze
+    weg oder ``PROMO_PREMIUM_SLOTS=0``), ist ``active`` falsch und die Seiten
+    blenden das Siegel aus.
+    """
+    response.headers["Cache-Control"] = "public, max-age=30"
+    total = max(0, settings.promo_premium_slots)
+    left = promo.slots_left(db)
+    return PromoStatus(
+        active=bool(settings.premium_enabled) and left > 0,
+        slots_total=total,
+        slots_left=left,
+        months=settings.promo_premium_months,
+    )
 
 
 @router.get("/status", response_model=MembershipStatus)

@@ -415,6 +415,17 @@ class DeleteAccountRequest(BaseModel):
     password: str = Field(max_length=500)
 
 
+class PromoStatus(BaseModel):
+    """Öffentlicher Stand der Premium-Aktion für das Siegel auf Landingpage
+    und Web-App (app/promo.py). ``slots_left`` ist die echte Restzahl -
+    Entscheidung des Betreibers vom 12.12.2026."""
+
+    active: bool
+    slots_total: int
+    slots_left: int
+    months: int
+
+
 class MembershipStatus(BaseModel):
     """Was dieses Konto darf - die einzige Quelle fuer die Oberflaeche.
 

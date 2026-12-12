@@ -200,3 +200,26 @@ def test_freischalt_mail_und_endmail_texte(monkeypatch):
     mailer.send_promo_ending("a@b.c", "Anna", date(2027, 3, 12), "en")
     assert "ends on 12 March 2027" in m["subject"]
     assert "20 likes a day" in " ".join(m["text"].split())
+
+
+def test_oeffentlicher_zaehler_ohne_anmeldung(client, storage_stub, monkeypatch):
+    """Siegel mit Livezähler (12.12.2026): echte Restzahl, ohne Konto abrufbar."""
+    _mails_mitschreiben(monkeypatch)
+    monkeypatch.setattr(settings, "premium_enabled", True)
+    monkeypatch.setattr(settings, "promo_premium_slots", 2)
+    resp = client.get("/api/billing/promo")
+    assert resp.status_code == 200
+    assert resp.json() == {"active": True, "slots_total": 2, "slots_left": 2, "months": 3}
+    assert "max-age=30" in resp.headers["cache-control"]
+
+    admin_headers, _ = create_admin(client, email="admin.zaehler@example.com")
+    _pruefen_und_freigeben(client, "z1@example.com", admin_headers)
+    assert client.get("/api/billing/promo").json()["slots_left"] == 1
+    _pruefen_und_freigeben(client, "z2@example.com", admin_headers)
+    daten = client.get("/api/billing/promo").json()
+    assert daten["slots_left"] == 0 and daten["active"] is False
+
+
+def test_oeffentlicher_zaehler_aus_wenn_premium_aus(client, monkeypatch):
+    monkeypatch.setattr(settings, "premium_enabled", False)
+    assert client.get("/api/billing/promo").json()["active"] is False

@@ -12,8 +12,11 @@ Registrierungen abbrechen, und gilt für alle Geschlechter gleich.
   (email_jobs.run_promo_ending_mails).
 * Gezählt wird über ``promo_grants`` - gelöschte Konten geben ihren Platz
   nicht zurück.
-* Keine Restplatz-Zahl nach außen: Sie verriete Nutzerzahlen, die FLEXR
-  bewusst nicht nennt. Mails sagen nur "solange Plätze frei sind".
+* Restplätze öffentlich: Seit 12.12.2026 zeigen Landingpage und Web-App ein
+  Siegel mit Livezähler (``GET /api/billing/promo``, ``frontend/promo-seal.js``).
+  Der Betreiber hat das bewusst so entschieden, obwohl die Zahl verrät, wie
+  viele Konten seit Aktionsstart geprüft wurden. Die Mails nennen weiter
+  keine Zahl ("solange Plätze frei sind").
 """
 
 import calendar

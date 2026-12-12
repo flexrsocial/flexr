@@ -863,6 +863,7 @@ body.has-beta-bar footer{ padding-bottom:110px; }
      Datei und dem Woerterbuch in frontend/i18n-landing.js; die data-i18n-
      Auszeichnungen im Markup sind dessen Eingabe. -->
 <script src="/lang-switch.js?v=2" defer></script>
+<script src="/promo-seal.js?v=1" defer></script>
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Zum Inhalt springen</a>
 
 <header class="top">
@@ -902,6 +903,9 @@ body.has-beta-bar footer{ padding-bottom:110px; }
             <a class="btn" href="/app/#registrieren" data-i18n="hero.ctaStart">Gratis loslegen</a>
             <a class="btn ghost" href="/app/#login" data-i18n="nav.login">Einloggen</a>
           </div>
+          <!-- Siegel mit Livezaehler der Premium-Aktion (promo-seal.js, seit
+               12.12.2026). Leer und unsichtbar, solange keine Aktion laeuft. -->
+          <div class="promo-seal" data-promo-seal="landing"></div>
           <ul class="fact-row">
             <li data-i18n="hero.fact1">Kostenlos</li>
             <li data-i18n-html="hero.fact2">Nach Gym &amp; Umkreis</li>

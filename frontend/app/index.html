@@ -2661,6 +2661,7 @@
      data-i18n-Knoten uebersetzt. -->
 <script src="/i18n.js?v=7"></script>
 <script src="/app/i18n-app.js?v=53"></script>
+<script src="/promo-seal.js?v=1" defer></script>
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Zum Inhalt springen</a>
 <div class="app" id="app">
 
@@ -2887,6 +2888,9 @@
            Vorher klebten drei Zeilen Text mit und kosteten am Handy rund
            80px vom Formular. -->
       <p class="journey-note journey-info reg-intro" id="regJourneyInfo" data-i18n="journey.regInfo">Nach dem Profil bestätigst du deine E-Mail und machst ein Selfie und ein Foto deines Ausweises – das dauert zusammen etwa 5 Minuten.</p>
+      <!-- Premium-Aktion mit Livezaehler (promo-seal.js); nur im ersten Schritt
+           wie die uebrige Einleitung (reg-intro). -->
+      <div class="promo-seal reg-intro" data-promo-seal="register"></div>
 
       <!-- Drei Schritte statt eines langen Formulars (14.10.2026): Jeder ist
            etwa so hoch wie der Login, die Seite bleibt am Desktop praktisch
@@ -3545,6 +3549,7 @@
       <div class="journey" id="vgateSteps"></div>
       <div id="vgateStatusWrap"></div>
       <div id="vgateBody"></div>
+      <div class="promo-seal" data-promo-seal="gate" style="margin-bottom:18px;"></div>
       <!-- Nachträglicher Upload fehlender Profilfotos: Unter der Mindestanzahl
            lehnt das Backend den Start der Prüfung ab, und der Konto-Bildschirm
            ist von hier aus nicht erreichbar. Ohne diesen Weg bliebe das Konto
