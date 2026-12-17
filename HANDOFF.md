@@ -1,6 +1,6 @@
 # FLEXR — Handoff für ein anderes Gerät / Claude Code
 
-Stand: **12.12.2026**
+Stand: **17.12.2026**
 
 ## ⚠️ Dringend zu prüfen: SSH-Zugang zum VPS hat sich geändert (21.09.2026)
 
@@ -31,6 +31,26 @@ Falls du das liest, weil dein `root@`-Login gerade fehlschlägt: das ist
 erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
+
+> **Sitzung 17.12.2026: Admin – abgelehnte Fotos alle löschen.** Commit
+> `9d0342d`, deployt (`git pull --ff-only`, `sudo systemctl restart
+> flexr-api`, keine Migration), live md5-gleich, Health ok.
+> - **Adminportal:** Foto-Freigabe → Tab „Abgelehnt“ hat oben rechts den Knopf
+>   „Alle löschen“ (mit Rückfrage), `admin.js?v=11`.
+> - **Backend:** `DELETE /api/admin/photos/rejected` löscht alle Fotos mit
+>   Status `rejected` (nicht nur die angezeigte Seite) samt evtl. noch
+>   vorhandener Bilddateien, Antwort `{"deleted": n}`. Steht vor
+>   `/photos/{photo_id}`, sonst würde „rejected“ als ID gelesen. Ohne
+>   Admin-Login 401 (live geprüft).
+> - **Bewusst so entschieden (Nutzer):** Mit den Zeilen gehen Grund und
+>   Zeitpunkt der Ablehnung verloren, also der Begründungsnachweis nach
+>   Art. 17 DSA. Eine Fristbeschränkung (z. B. nur älter als 6 Monate) wurde
+>   angeboten und abgelehnt.
+> - **Test:** `test_admin_delete_all_rejected_photos` in
+>   `backend/tests/test_admin.py`; Admin- und Foto-Tests grün. Lokal gab es
+>   kein lauffähiges venv (`backend/venv` ohne Python), deshalb einmalig im
+>   Scratchpad mit `requirements-dev.txt` aufgesetzt. Knopf selbst nicht im
+>   Browser durchgeklickt (braucht Admin-Login).
 
 > **Sitzung 12.12.2026 (5): Siegel in den Apps wie im Web, Klick in der
 > Web-App.**
