@@ -474,3 +474,31 @@ def test_admin_kachel_und_filter_pruefung_nie_begonnen(client):
     rest = {u["email"] for u in client.get(
         "/api/admin/users?verification_not_started=false", headers=admin_headers).json()}
     assert "selfie@example.com" in rest and "nie@example.com" not in rest
+
+
+def test_admin_delete_all_rejected_photos(client):
+    """Knopf „Alle löschen“ im Tab „Abgelehnt“: nur abgelehnte Fotos gehen,
+    ausstehende bleiben."""
+    admin_headers, _ = create_admin(client, email="admin-bulk@example.com")
+    headers = register_user(client, "bulkreject@example.com", name="Bulk", gender="frau")
+    for _ in range(3):
+        presign = client.post(
+            "/api/profiles/me/photos/presign", headers=headers, json={"content_type": "image/jpeg"}
+        ).json()
+        client.post("/api/profiles/me/photos", headers=headers, json={"object_key": presign["object_key"]})
+    me = client.get("/api/profiles/me", headers=headers).json()
+    ids = [p["id"] for p in me["photos"]]
+    for photo_id in ids[:2]:
+        assert client.post(f"/api/admin/photos/{photo_id}/reject", headers=admin_headers).status_code == 200
+
+    resp = client.delete("/api/admin/photos/rejected", headers=admin_headers)
+    assert resp.status_code == 200
+    assert resp.json()["deleted"] == 2
+
+    rejected = client.get("/api/admin/photos", headers=admin_headers, params={"status": "rejected"}).json()
+    assert rejected == []
+    pending = client.get("/api/admin/photos", headers=admin_headers, params={"status": "pending"}).json()
+    assert [p["id"] for p in pending] == [ids[2]]
+
+    # Ohne Admin-Login kein Zugriff.
+    assert client.delete("/api/admin/photos/rejected", headers=headers).status_code in (401, 403)

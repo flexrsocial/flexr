@@ -999,6 +999,32 @@ def decide_notice(
     }
 
 
+# Muss vor "/photos/{photo_id}" stehen, sonst würde "rejected" als Foto-ID
+# gelesen.
+@router.delete("/photos/rejected")
+def delete_all_rejected_photos(
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Alle abgelehnten Fotos endgültig löschen (Knopf „Alle löschen“ im Tab
+    „Abgelehnt“ der Foto-Freigabe).
+
+    Die Bilddateien sind seit der Ablehnung meist schon weg; für Altbestände
+    von vor dieser Regel werden sie hier noch einmal mitgenommen (best effort).
+    Mit der Zeile verschwindet auch der Begründungsnachweis (Grund, Zeitpunkt).
+    """
+    from ..cleanup import delete_storage_objects, storage_keys_for_photo
+
+    fotos = db.query(Photo).filter(Photo.status == PhotoStatus.rejected).all()
+    keys: list[str] = []
+    for foto in fotos:
+        keys.extend(storage_keys_for_photo(foto))
+        db.delete(foto)
+    db.commit()
+    delete_storage_objects(keys)
+    return {"deleted": len(fotos)}
+
+
 @router.delete("/photos/{photo_id}")
 def delete_photo(
     photo_id: str,

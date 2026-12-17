@@ -814,7 +814,13 @@
         wrap.innerHTML = '<div class="empty-state">Keine Fotos in diesem Status.</div>';
         return;
       }
-      wrap.innerHTML = `<div class="photo-mod-grid">${photos.map(p => `
+      // Im Tab "Abgelehnt": alle auf einmal endgueltig loeschen.
+      const bulkBar = currentPhotoStatus === 'rejected'
+        ? `<div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+             <button class="btn danger small" id="deleteAllRejectedBtn">Alle löschen</button>
+           </div>`
+        : '';
+      wrap.innerHTML = bulkBar + `<div class="photo-mod-grid">${photos.map(p => `
         <div class="photo-mod-card" data-photo-id="${p.id}">
           ${p.status === 'rejected'
             ? `<div class="photo-gone" title="Die Bilddatei wurde bei der Ablehnung gelöscht.">abgelehnt · Datei gelöscht</div>`
@@ -830,6 +836,23 @@
           </div>
         </div>
       `).join('')}</div>`;
+
+      const deleteAllBtn = $('deleteAllRejectedBtn');
+      if(deleteAllBtn){
+        deleteAllBtn.addEventListener('click', async () => {
+          if(!confirm('Alle abgelehnten Fotos endgültig löschen? Das betrifft auch Einträge, die hier nicht angezeigt werden. Grund und Zeitpunkt der Ablehnung gehen dabei verloren.')) return;
+          deleteAllBtn.disabled = true;
+          try{
+            const r = await api('/api/admin/photos/rejected', {method: 'DELETE'});
+            toast(`${r.deleted} abgelehnte Foto${r.deleted === 1 ? '' : 's'} gelöscht.`);
+            loadPhotos();
+            loadDashboard();
+          }catch(err){
+            deleteAllBtn.disabled = false;
+            toast(err.message);
+          }
+        });
+      }
 
       wrap.querySelectorAll('.photo-mod-card').forEach(card => {
         const photoId = card.dataset.photoId;
