@@ -1,6 +1,6 @@
 # FLEXR — Handoff für ein anderes Gerät / Claude Code
 
-Stand: **17.12.2026**
+Stand: **21.12.2026**
 
 ## ⚠️ Dringend zu prüfen: SSH-Zugang zum VPS hat sich geändert (21.09.2026)
 
@@ -31,6 +31,41 @@ Falls du das liest, weil dein `root@`-Login gerade fehlschlägt: das ist
 erwartet, kein kaputter Server — einfach auf `deploy@` umstellen.
 
 ## Wo das Projekt gerade steht
+
+> **Sitzung 21.12.2026: Bugfix-Runde, Schwerpunkt Push (Android).**
+> Keine Migration.
+> - **Befund:** Chat-Push (FCM/APNs) funktionierte. Matches und Erinnerungen
+>   kamen dagegen nie an: 20 Einträge im Abholfach in 60 Tagen, 0 zugestellt.
+>   Ursache: Der 15-Minuten-Abgleich der Apps zählte als Nutzung, damit galten
+>   die Einträge als gesehen (`notifications.pending_for`).
+> - **Backend:** `push.send_activity` schickt Matches und Erinnerungen direkt an
+>   App (FCM/APNs) und Browser, `delivered_at` sobald ein App-Gerät annimmt; das
+>   wirkt auch für ältere App-Versionen. Wer selbst gerade gematcht hat, bekommt
+>   keinen Push. Chat-Meldungen tragen den Tag `chat:<match_id>`. Token werden
+>   nur noch gelöscht, wenn sie wirklich tot sind (403 löschte auch gültige).
+>   Anfragen mit `X-Flexr-Background: 1` ändern weder `last_seen_at` noch
+>   `last_active_at`.
+> - **Android 2.7.51 / 164:** Header im Worker; Match- und Chatliste fragen nur
+>   noch ab, solange sie sichtbar sind (`ListPolling`, vorher alle 20 s auch
+>   minimiert); Berechtigungsfrage nach dem Einloggen statt nur im Konto-Reiter;
+>   keine doppelte Chat-Meldung, keine bei offenem Chat, beim Öffnen verschwindet
+>   sie (`push/ChatNotifications.kt`).
+> - **iOS:** Hintergrund-Header, Version nicht erhöht, lokal nicht kompiliert
+>   (Codemagic `ios-tests` läuft beim Push).
+> - **Web-App:** Kein Abgleich in verborgenen Tabs; scheitert nur das Auffrischen
+>   nach dem Senden, steht der Text nicht mehr zum Doppelversand im Feld.
+>   `sw.js` v80.
+> - **Geprüft:** Emulator (Android 15) mit echten FCM-Nachrichten: Vordergrund,
+>   minimiert, beendet, Antippen, offener Chat, Worker ohne Duplikat, Abfragen
+>   minimiert = 0. 949 Backend- und 117
+>   Android-Tests grün, GitHub-CI grün (inkl. Lint). Ausgerollt mit `035b5e4`.
+> - **AAB** `release-2.7.51/flexr-2.7.51-164.aab` (gitignored), 8.963.774 Bytes,
+>   SHA-256 `2f2aa5f1…82d5eace`, Upload-Key `BC:64:AD:3F:…:79:80`. **Noch
+>   hochladen.** Versionshinweise in `android/store/store-texte.md`.
+> - **Offen (Betreiber):** `restore-key` scheitert live mit 400, weil der
+>   Signatur-Fingerabdruck `C9:70:3E:89:…:CE:82:AF` weder in `assetlinks.json`
+>   noch in `restore_key_cert_fingerprints` steht. In der Play Console
+>   (App-Signatur) prüfen, ob er der eigene ist, erst dann beide ergänzen.
 
 > **Sitzung 17.12.2026: Admin – abgelehnte Fotos alle löschen.** Commit
 > `9d0342d`, deployt (`git pull --ff-only`, `sudo systemctl restart

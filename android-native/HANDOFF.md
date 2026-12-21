@@ -1,6 +1,6 @@
 # HANDOFF — native Android-App
 
-Stand: **22.10.2026**, Version 2.7.41 / versionCode 153. Der jüngste
+Stand: **21.12.2026**, Version 2.7.51 / versionCode 164. Der jüngste
 Abschnitt steht oben, ältere folgen darunter. Fassungen zwischen dem
 16.09. und dem 04.10. sowie 2.7.29 bis 2.7.34 sind nur im Kommentar am
 `versionCode` in `app/build.gradle.kts` und in der Haupt-`HANDOFF.md`
@@ -9,6 +9,21 @@ Für Aufbau, Build-Befehle und die Migrationstabelle siehe [README.md](README.md
 hier steht nur, was daraus *nicht* hervorgeht.
 
 ---
+
+## Push, 21.12.2026 (2.7.51 / 164)
+
+* Alles, was ohne sichtbare App abfragt, muss `X-Flexr-Background: 1` senden
+  (`refresh(background = true)`) oder an `RESUMED` hängen (`ListPolling` in
+  `MatchesScreen.kt`). Sonst gilt der Nutzer als aktiv und der Server hält
+  Matches und Erinnerungen für gesehen.
+* `push/ChatNotifications.kt`: Meldungen liegen unter Tag `chat:<matchId>`, id 0
+  (wie das Firebase-SDK sie selbst zeichnet). Damit räumt der Chat sie weg, und
+  `NewMessageWorker` meldet nichts doppelt.
+* Berechtigungsfrage in `FlexrApp.kt` (`NotificationPermissionPrompt`), einmalig
+  nach dem Einloggen.
+* Worker im Test erzwingen: `adb shell cmd jobscheduler run -f -n
+  androidx.work.systemjobscheduler <paket> <id>`, vorher die Uhr vorstellen
+  (`cmd alarm set-time <ms>`), sonst verschiebt WorkManager den Lauf nur.
 
 ## Siegel Premium-Aktion, 12.12.2026 (2.7.50 / 163)
 
