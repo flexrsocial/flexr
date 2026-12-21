@@ -403,7 +403,7 @@ def swipe(
                         likes_remaining=premium.likes_remaining(db, current_user),
                     )
                 # Benachrichtigt wird nach der Antwort, siehe _match_melden.
-                background_tasks.add_task(_match_melden, new_match.id)
+                background_tasks.add_task(_match_melden, new_match.id, current_user.id)
             matched = True
 
     return SwipeResult(
@@ -412,11 +412,13 @@ def swipe(
     )
 
 
-def _match_melden(match_id: str) -> None:
+def _match_melden(match_id: str, swiper_id: str) -> None:
     """Beide Seiten eines frischen Matches benachrichtigen - nach der Antwort.
 
     Beide, nicht nur die wartende: für den Swipenden ist das Match genauso
-    neu, er sieht es nur zufällig gerade im Vordergrund.
+    neu, er sieht es nur zufällig gerade im Vordergrund. Deshalb bekommt er Mail
+    und Fach-Eintrag, aber keinen sofortigen App-Push (``swiper_id``): Der käme
+    genau über der Match-Einblendung an.
 
     Als BackgroundTask mit eigener Session, weil dazu zwei Mails gehören. Bis
     zum 14.10.2026 liefen sie mitten im Swipe: gut eine Sekunde Verzögerung
@@ -440,7 +442,10 @@ def _match_melden(match_id: str) -> None:
             return
         for recipient, other in ((user_a, user_b), (user_b, user_a)):
             try:
-                notifications.notify_new_match(db, recipient, other.name, match_id)
+                notifications.notify_new_match(
+                    db, recipient, other.name, match_id,
+                    push_to_apps=recipient.id != swiper_id,
+                )
             except Exception:
                 db.rollback()
                 logger.exception(

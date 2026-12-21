@@ -12,9 +12,11 @@ steht**: Ohne Zugangsdaten passiert nichts, und eine Nachricht muss trotzdem
 ankommen.
 """
 
-from app import push
+import pytest
+
+from app import notifications, push
 from app.config import settings
-from app.models import PushToken, User
+from app.models import NotificationTopic, PushNotification, PushToken, User
 from tests.conftest import TestingSessionLocal, register_user, register_user_with_photo
 
 
@@ -194,10 +196,11 @@ def test_zugestellt_wird_der_zensierte_text(client, monkeypatch):
 
     gesendet = {}
 
-    def _merken(db, user, title, body, target=None):
+    def _merken(db, user, title, body, target=None, tag=None):
         gesendet["titel"] = title
         gesendet["text"] = body
         gesendet["ziel"] = target
+        gesendet["tag"] = tag
         return 1
 
     monkeypatch.setattr(push, "send", _merken)
@@ -217,6 +220,7 @@ def test_zugestellt_wird_der_zensierte_text(client, monkeypatch):
     )
 
     assert gesendet["ziel"] == "chats"
+    assert gesendet["tag"] == f"chat:{match_id}"
     assert "whatsapp.com/12345" not in gesendet["text"], "zensiert, nicht im Original"
 
 
@@ -225,7 +229,7 @@ def test_langer_text_wird_gekuerzt(client, monkeypatch):
     gesendet = {}
     monkeypatch.setattr(
         push, "send",
-        lambda db, user, title, body, target=None: gesendet.update(text=body) or 1,
+        lambda db, user, title, body, target=None, tag=None: gesendet.update(text=body) or 1,
     )
 
     a = register_user_with_photo(client, "vielschreiber@example.com")
@@ -268,7 +272,7 @@ def test_android_und_ios_gehen_verschiedene_wege(client, monkeypatch):
     gerufen = {"fcm": [], "apns": []}
     monkeypatch.setattr(
         push, "_send_fcm",
-        lambda db, e, t_, b, z: gerufen["fcm"].extend(x.token for x in e) or len(e),
+        lambda db, e, t_, b, z, **_: gerufen["fcm"].extend(x.token for x in e) or len(e),
     )
     monkeypatch.setattr(
         push, "_send_apns",
@@ -341,3 +345,160 @@ def test_apns_schluessel_wird_zu_einem_jwt(monkeypatch, tmp_path):
     assert len(base64.urlsafe_b64decode(signatur_b64 + "=" * (-len(signatur_b64) % 4))) == 64
     # Zweiter Aufruf liefert denselben Token, statt einen neuen zu erzeugen.
     assert push._apns_jwt_token() == jwt
+
+
+# ---------------------------------------------------------------------------
+# Nur wertlose Tokens loeschen
+# ---------------------------------------------------------------------------
+
+class _Antwort:
+    def __init__(self, status_code, daten):
+        import json
+
+        self.status_code = status_code
+        self._daten = daten
+        self.text = json.dumps(daten)
+
+    def json(self):
+        return self._daten
+
+
+def _fcm_fehler(status, code, message=""):
+    return _Antwort(status, {"error": {"message": message, "details": [{"errorCode": code}]}})
+
+
+@pytest.mark.parametrize("antwort, bleibt", [
+    (_fcm_fehler(404, "UNREGISTERED"), False),
+    (_fcm_fehler(403, "SENDER_ID_MISMATCH"), False),
+    (_fcm_fehler(400, "INVALID_ARGUMENT",
+                 "The registration token is not a valid FCM registration token"), False),
+    # Unser Fehler, nicht der des Geraets:
+    (_fcm_fehler(400, "INVALID_ARGUMENT", "Invalid value at 'message.android'"), True),
+    (_Antwort(403, {"error": {"status": "PERMISSION_DENIED", "message": "Permission denied"}}), True),
+    (_Antwort(404, {"error": {"status": "NOT_FOUND", "message": "project not found"}}), True),
+])
+def test_fcm_loescht_nur_wertlose_tokens(client, monkeypatch, antwort, bleibt):
+    register_user(client, "fcmweg@example.com")
+    monkeypatch.setattr(settings, "fcm_service_account_file", "da.json")
+    monkeypatch.setattr(settings, "fcm_project_id", "projekt")
+    monkeypatch.setattr(push, "_access_token", lambda: "zugriff")
+    monkeypatch.setattr(push.requests, "post", lambda *a, **kw: antwort)
+    db = TestingSessionLocal()
+    try:
+        user = _user(db, "fcmweg@example.com")
+        push.register(db, user, "android", "fcm-token-lang")
+        assert push.send(db, user, "Titel", "Text") == 0
+        assert db.query(PushToken).count() == (1 if bleibt else 0)
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("status, grund, wertlos", [
+    (410, "Unregistered", True),
+    (400, "BadDeviceToken", True),
+    (400, "DeviceTokenNotForTopic", True),
+    (400, "BadTopic", False),
+    # 403 heisst bei Apple: unser Schluessel. Loeschte bis 21.12.2026 alle iPhones.
+    (403, "InvalidProviderToken", False),
+    (403, "ExpiredProviderToken", False),
+])
+def test_apns_loescht_nur_wertlose_tokens(status, grund, wertlos):
+    assert push._apns_token_wertlos(_Antwort(status, {"reason": grund})) is wertlos
+
+
+# ---------------------------------------------------------------------------
+# Match, wartende Profile, Erinnerungen
+# ---------------------------------------------------------------------------
+
+def _match_mit_fcm(client, monkeypatch, status=200):
+    """B wartet (Android-Geraet), A loest das Match aus (ebenfalls Android)."""
+    gesendet = []
+
+    def _post(url, headers=None, json=None, timeout=None):
+        gesendet.append(json["message"])
+        return _Antwort(status, {})
+
+    monkeypatch.setattr(settings, "premium_enabled", False)
+    monkeypatch.setattr(settings, "fcm_service_account_file", "da.json")
+    monkeypatch.setattr(settings, "fcm_project_id", "projekt")
+    monkeypatch.setattr(push, "_access_token", lambda: "zugriff")
+    monkeypatch.setattr(push.requests, "post", _post)
+    monkeypatch.setattr("app.notifications.mailer.send_new_match", lambda *a, **kw: True)
+
+    a = register_user_with_photo(client, "match-a@example.com", name="A")
+    b = register_user_with_photo(client, "match-b@example.com", name="B", gender="frau")
+    ids = {}
+    for name, headers in (("a", a), ("b", b)):
+        ids[name] = client.get("/api/profiles/me", headers=headers).json()["id"]
+        client.post(
+            "/api/notifications/token",
+            json={"platform": "android", "token": f"geraet-von-{name}"},
+            headers=headers,
+        )
+    client.post("/api/swipes", json={"to_user_id": ids["a"], "action": "like"}, headers=b)
+    client.post("/api/swipes", json={"to_user_id": ids["b"], "action": "like"}, headers=a)
+    assert push.wait_for_pushes(timeout=5) == 0
+    return gesendet, ids, a, b
+
+
+def test_match_geht_sofort_an_die_wartende_seite(client, monkeypatch):
+    """Bis 21.12.2026 lag es nur im Abholfach - und kam dort nie an."""
+    gesendet, ids, _, b = _match_mit_fcm(client, monkeypatch)
+
+    # Nur B: A sieht das Match gerade in der App.
+    assert [m["token"] for m in gesendet] == ["geraet-von-b"]
+    assert gesendet[0]["data"]["target"] == "matches"
+    assert gesendet[0]["android"]["priority"] == "high"
+    assert gesendet[0]["android"]["notification"]["channel_id"] == push.CHANNEL_ACTIVITY
+
+    db = TestingSessionLocal()
+    try:
+        zugestellt = {
+            n.user_id: n.delivered_at is not None for n in db.query(PushNotification)
+        }
+    finally:
+        db.close()
+    assert zugestellt == {ids["a"]: False, ids["b"]: True}
+
+
+def test_nicht_zugestelltes_match_bleibt_im_abholfach(client, monkeypatch):
+    gesendet, ids, _, b = _match_mit_fcm(client, monkeypatch, status=503)
+    assert len(gesendet) == 1
+    db = TestingSessionLocal()
+    try:
+        eintrag = db.query(PushNotification).filter_by(user_id=ids["b"]).one()
+        assert eintrag.delivered_at is None
+    finally:
+        db.close()
+
+
+def test_abgeschalteter_schalter_gilt_auch_fuer_den_direkten_push(client, monkeypatch):
+    monkeypatch.setattr(push, "send_activity", lambda *a, **kw: pytest.fail("abgeschaltet"))
+    register_user(client, "stumm@example.com")
+    db = TestingSessionLocal()
+    try:
+        user = _user(db, "stumm@example.com")
+        user.notify_match_push = False
+        db.commit()
+        assert notifications.queue_push(
+            db, user, NotificationTopic.new_match, "T", "B", dedupe_key="stumm-1"
+        ) is False
+    finally:
+        db.close()
+
+
+def test_hintergrundabgleich_macht_niemanden_online(client):
+    headers = register_user(client, "tasche@example.com")
+    db = TestingSessionLocal()
+    try:
+        user = _user(db, "tasche@example.com")
+        user.last_seen_at = user.last_active_at = None
+        db.commit()
+        client.get("/api/profiles/me", headers={**headers, "X-Flexr-Background": "1"})
+        db.refresh(user)
+        assert user.last_seen_at is None and user.last_active_at is None
+        client.get("/api/profiles/me", headers=headers)
+        db.refresh(user)
+        assert user.last_seen_at is not None and user.last_active_at is not None
+    finally:
+        db.close()

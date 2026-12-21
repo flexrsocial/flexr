@@ -40,13 +40,18 @@ from sqlalchemy.orm import Session
 
 from . import webpush
 from .config import settings
-from .models import PushToken, User
+from .models import PushNotification, PushToken, User
 from .timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
 _SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+
+# Kanaele der Android-App (FlexrApplication.kt): Chat getrennt von allem anderen,
+# damit man das eine leiser stellen kann, ohne das andere zu verlieren.
+CHANNEL_MESSAGES = "flexr_messages"
+CHANNEL_ACTIVITY = "flexr_activity"
 
 # Zugriffstoken leben eine Stunde. Gecacht, damit nicht jede Chatnachricht eine
 # zusaetzliche Anmeldung bei Google ausloest.
@@ -165,6 +170,21 @@ def _apns_send_one(
     )
 
 
+def _apns_token_wertlos(antwort: httpx.Response) -> bool:
+    """Liegt die Absage am Geraetetoken - und nur an ihm?
+
+    Bis 21.12.2026 loeschte jedes 400/403 den Token. 403 heisst bei Apple aber
+    immer: **unser** Schluessel stimmt nicht (InvalidProviderToken,
+    ExpiredProviderToken ...). Ein abgelaufener Schluessel haette damit bei der
+    naechsten Nachricht alle iPhones abgemeldet, bis jede App neu startet.
+    """
+    if antwort.status_code == 410:
+        return True
+    return antwort.status_code == 400 and any(
+        grund in antwort.text for grund in ("BadDeviceToken", "DeviceTokenNotForTopic")
+    )
+
+
 def _send_apns(db: Session, eintraege: list[PushToken], title: str, body: str, target: str | None) -> int:
     if not apns_configured():
         return 0
@@ -206,7 +226,7 @@ def _send_apns(db: Session, eintraege: list[PushToken], title: str, body: str, t
 
             if antwort.status_code == 200:
                 zugestellt += 1
-            elif antwort.status_code in (400, 403, 410):
+            elif _apns_token_wertlos(antwort):
                 # 410 = Unregistered: Die App ist von diesem Geraet
                 # verschwunden. Der Token ist dauerhaft wertlos.
                 logger.info("APNs verwirft Token (%s): %s", antwort.status_code, antwort.text[:160])
@@ -283,7 +303,34 @@ def unregister(db: Session, token: str, user_id: str) -> None:
     db.commit()
 
 
-def _send_fcm(db: Session, eintraege: list[PushToken], title: str, body: str, target: str | None) -> int:
+def _fcm_token_wertlos(antwort: requests.Response) -> bool:
+    """Liegt die Absage am Geraetetoken - und nur an ihm?
+
+    Bis 21.12.2026 loeschte jedes 400/403/404 den Token. 403 kommt aber auch,
+    wenn dem Dienstkonto die Berechtigung fehlt, und 400 bei einer
+    fehlerhaften Nutzlast - beides unser Fehler, der dann nach und nach alle
+    Android-Geraete abgemeldet haette.
+    """
+    try:
+        fehler = antwort.json().get("error") or {}
+        codes = {d.get("errorCode") for d in fehler.get("details") or []}
+    except (ValueError, AttributeError):
+        return False
+    if codes & {"UNREGISTERED", "SENDER_ID_MISMATCH"}:
+        return True
+    # INVALID_ARGUMENT gilt fuer Token und Nutzlast; nur der Text trennt beides.
+    return "INVALID_ARGUMENT" in codes and "registration token" in str(fehler.get("message", ""))
+
+
+def _send_fcm(
+    db: Session,
+    eintraege: list[PushToken],
+    title: str,
+    body: str,
+    target: str | None,
+    tag: str | None = None,
+    channel: str = CHANNEL_MESSAGES,
+) -> int:
     if not configured():
         return 0
     try:
@@ -294,6 +341,12 @@ def _send_fcm(db: Session, eintraege: list[PushToken], title: str, body: str, ta
 
     url = f"https://fcm.googleapis.com/v1/projects/{settings.fcm_project_id}/messages:send"
     zugestellt = 0
+    anzeige = {"channel_id": channel}
+    if tag:
+        # Unter dieser Kennung legt Android die Meldung ab: Die naechste mit
+        # derselben ersetzt sie, und die App kann sie gezielt wegraeumen, sobald
+        # der Chat gelesen ist (ChatNotifications.kt).
+        anzeige["tag"] = tag
     for eintrag in eintraege:
         nachricht = {
             "message": {
@@ -307,7 +360,7 @@ def _send_fcm(db: Session, eintraege: list[PushToken], title: str, body: str, ta
                     # dem Doze. Ohne sie waere der ganze Umbau wirkungslos -
                     # die Nachricht laege bis zum naechsten Wartungsfenster.
                     "priority": "high",
-                    "notification": {"channel_id": "flexr_messages"},
+                    "notification": anzeige,
                 },
             }
         }
@@ -324,7 +377,7 @@ def _send_fcm(db: Session, eintraege: list[PushToken], title: str, body: str, ta
         # 404/UNREGISTERED heisst: Die App ist von diesem Geraet verschwunden.
         # Der Token ist damit dauerhaft wertlos - stehen zu lassen hiesse, ihn
         # bei jeder kuenftigen Nachricht erneut zu versuchen.
-        if antwort.status_code in (400, 403, 404):
+        if _fcm_token_wertlos(antwort):
             logger.info(
                 "Push-Token verworfen (%s): %s",
                 antwort.status_code,
@@ -342,6 +395,7 @@ def send(
     title: str,
     body: str,
     target: str | None = None,
+    tag: str | None = None,
 ) -> int:
     """An alle Geraete dieses Nutzers zustellen. Gibt zurueck, wie viele erreicht wurden.
 
@@ -364,7 +418,7 @@ def send(
 
     zugestellt = 0
     if android:
-        zugestellt += _send_fcm(db, android, title, body, target)
+        zugestellt += _send_fcm(db, android, title, body, target, tag=tag)
     if ios:
         zugestellt += _send_apns(db, ios, title, body, target)
     if web:
@@ -374,87 +428,138 @@ def send(
     return zugestellt
 
 
-# Laufende Web-Push-Zustellungen aus send_web. Daemon-Threads, damit ein
-# haengender Push-Dienst den API-Prozess nicht am Beenden hindert - der
-# taegliche Mail-Job (email_jobs.main) ist aber ein kurzlebiger Prozess: Endet
-# er, sterben Daemon-Threads mitten in der Zustellung. Er wartet deshalb ueber
-# wait_for_web_pushes() auf sie, bevor er sich beendet.
-_web_threads: set[threading.Thread] = set()
-_web_threads_lock = threading.Lock()
+# Laufende Zustellungen aus send_activity. Daemon-Threads, damit ein haengender
+# Push-Dienst den API-Prozess nicht am Beenden hindert - der taegliche Mail-Job
+# (email_jobs.main) ist aber ein kurzlebiger Prozess: Endet er, sterben
+# Daemon-Threads mitten in der Zustellung. Er wartet deshalb ueber
+# wait_for_pushes() auf sie, bevor er sich beendet.
+_threads: set[threading.Thread] = set()
+_threads_lock = threading.Lock()
 
 
-def wait_for_web_pushes(timeout: float = 60.0) -> int:
-    """Wartet auf noch laufende Web-Push-Zustellungen. Gibt zurueck, wie viele
-    nach Ablauf von ``timeout`` (insgesamt, nicht je Thread) noch liefen."""
+def wait_for_pushes(timeout: float = 60.0) -> int:
+    """Wartet auf noch laufende Zustellungen. Gibt zurueck, wie viele nach
+    Ablauf von ``timeout`` (insgesamt, nicht je Thread) noch liefen."""
     frist = time.monotonic() + timeout
-    with _web_threads_lock:
-        offen = list(_web_threads)
+    with _threads_lock:
+        offen = list(_threads)
     for thread in offen:
         thread.join(max(0.0, frist - time.monotonic()))
-    with _web_threads_lock:
-        _web_threads.difference_update(t for t in offen if not t.is_alive())
-        return sum(1 for t in _web_threads if t.is_alive())
+    with _threads_lock:
+        _threads.difference_update(t for t in offen if not t.is_alive())
+        return sum(1 for t in _threads if t.is_alive())
 
 
-def send_web(db: Session, user: User, title: str, body: str, target: str | None = None) -> bool:
-    """Nur an die Web-Abos dieses Nutzers zustellen - im Hintergrund.
+def _activity_platforms(apps: bool) -> list[str]:
+    plattformen = ["web"] if webpush.configured() else []
+    if apps and configured():
+        plattformen.append("android")
+    if apps and apns_configured():
+        plattformen.append("ios")
+    return plattformen
 
-    Fuer die Anlaesse aus dem Abholfach (Match, wartende Profile, Erinnerungen,
-    siehe ``notifications.queue_push``): Die Apps holen die dort selbst ab und
-    zeigen sie an. Eine Web-App kann nichts im Hintergrund abholen - fuer sie
-    ist Web Push der einzige Weg, und ohne diese Zustellung bekaeme ein
-    iPhone-Nutzer der Web-App von einem neuen Match nichts mit.
 
-    ``queue_push`` laeuft auch mitten in einem Request (das Match entsteht beim
-    Swipe). Der Netzaufruf an den Push-Dienst gehoert nicht in dessen
-    Antwortzeit, deshalb ein eigener Thread mit eigener Session - aber nur,
-    wenn es ueberhaupt ein Web-Abo gibt. Das ist die billige Abfrage hier.
+def send_activity(
+    db: Session,
+    user: User,
+    notification_id: str,
+    title: str,
+    body: str,
+    target: str | None = None,
+    apps: bool = True,
+) -> bool:
+    """Einen Anlass aus dem Abholfach (Match, wartende Profile, Erinnerungen,
+    siehe ``notifications.queue_push``) sofort zustellen - im Hintergrund.
+
+    Bis 21.12.2026 ging nur Web Push direkt hinaus, die Apps sollten das Fach
+    selbst leeren. In der Praxis kam dort **nichts** an (0 von 20 in 60 Tagen):
+    Der 15-Minuten-Nachrichtenabgleich der Apps zaehlte als Nutzung, und was vor
+    der letzten Nutzung entstand, gibt ``pending_for`` nicht mehr heraus. Das
+    Fach bleibt der Rueckfall; was ein Geraet angenommen hat, gilt als
+    zugestellt und wird dort nicht noch einmal abgeholt.
+
+    ``apps=False`` laesst Android und iOS aus - fuer den, der das Match gerade
+    selbst ausgeloest hat und es in der App schon sieht.
+
+    ``queue_push`` laeuft auch mitten in einem Request. Der Netzaufruf gehoert
+    nicht in dessen Antwortzeit, deshalb ein eigener Thread mit eigener Session
+    - aber nur, wenn es ueberhaupt ein Geraet gibt. Das ist die billige Abfrage
+    hier.
 
     Gibt zurueck, ob eine Zustellung angestossen wurde. Wirft nie.
     """
     try:
-        if not webpush.configured():
+        plattformen = _activity_platforms(apps)
+        if not plattformen:
             return False
         vorhanden = (
             db.query(PushToken.id)
-            .filter(PushToken.user_id == user.id, PushToken.platform == "web")
+            .filter(PushToken.user_id == user.id, PushToken.platform.in_(plattformen))
             .first()
         )
         if vorhanden is None:
             return False
         thread = threading.Thread(
-            target=_send_web_async, args=(user.id, title, body, target), daemon=True
+            target=_send_activity_async,
+            args=(user.id, notification_id, plattformen, title, body, target),
+            daemon=True,
         )
-        with _web_threads_lock:
-            _web_threads.add(thread)
+        with _threads_lock:
+            _threads.add(thread)
         thread.start()
         return True
     except Exception:  # noqa: BLE001 - siehe send()
-        logger.exception("Web-Push fuer das Abholfach fehlgeschlagen (user=%s)", user.id)
+        logger.exception("Push fuer das Abholfach fehlgeschlagen (user=%s)", user.id)
         return False
 
 
-def _send_web_async(user_id: str, title: str, body: str, target: str | None) -> None:
+def _send_activity_async(
+    user_id: str,
+    notification_id: str,
+    plattformen: list[str],
+    title: str,
+    body: str,
+    target: str | None,
+) -> None:
     from . import database
 
     db = database.SessionLocal()
     try:
         eintraege = (
             db.query(PushToken)
-            .filter(PushToken.user_id == user_id, PushToken.platform == "web")
+            .filter(PushToken.user_id == user_id, PushToken.platform.in_(plattformen))
             .all()
         )
-        webpush.send(db, eintraege, title, body, target)
+        je = {p: [e for e in eintraege if e.platform == p] for p in plattformen}
+        in_apps = 0
+        if je.get("android"):
+            in_apps += _send_fcm(
+                db, je["android"], title, body, target,
+                tag=f"activity:{notification_id}", channel=CHANNEL_ACTIVITY,
+            )
+        if je.get("ios"):
+            in_apps += _send_apns(db, je["ios"], title, body, target)
+        if in_apps:
+            db.query(PushNotification).filter(
+                PushNotification.id == notification_id,
+                PushNotification.delivered_at.is_(None),
+            ).update({PushNotification.delivered_at: utcnow()}, synchronize_session=False)
+        # Vor Web Push festhalten: Haengt der, holt eine App dasselbe sonst nochmal ab.
         db.commit()
+        if je.get("web"):
+            webpush.send(db, je["web"], title, body, target)
+            db.commit()
     except Exception:  # noqa: BLE001
-        logger.exception("Web-Push im Hintergrund fehlgeschlagen (user=%s)", user_id)
+        logger.exception("Push im Hintergrund fehlgeschlagen (user=%s)", user_id)
     finally:
         db.close()
-        with _web_threads_lock:
-            _web_threads.discard(threading.current_thread())
+        with _threads_lock:
+            _threads.discard(threading.current_thread())
 
 
-def send_async(user_id: str, title: str, body: str, target: str | None = None) -> None:
+def send_async(
+    user_id: str, title: str, body: str, target: str | None = None, tag: str | None = None
+) -> None:
     """Wie ``send()``, aber mit einer eigenen, kurzlebigen DB-Session - fuer
     den Aufruf aus ``BackgroundTasks`` heraus.
 
@@ -477,7 +582,7 @@ def send_async(user_id: str, title: str, body: str, target: str | None = None) -
         user = db.query(User).filter(User.id == user_id).first()
         if user is None:
             return
-        send(db, user, title, body, target)
+        send(db, user, title, body, target, tag)
     except Exception:  # noqa: BLE001 - siehe Docstring
         logger.exception("Push-Zustellung im Hintergrund fehlgeschlagen (user=%s)", user_id)
     finally:

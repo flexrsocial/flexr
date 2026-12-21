@@ -6,9 +6,9 @@ App-Benachrichtigung. Beide Kanäle laufen bewusst durch dieselbe Funktion,
 damit ein Anlass nicht auf einem Kanal anders entschieden wird als auf dem
 anderen.
 
-Warum der Push-Teil hier und nicht im Client entschieden wird: FLEXR hat kein
-FCM/APNs, die Apps holen ihre Benachrichtigungen per Hintergrundabgleich ab
-(siehe models.PushNotification). Läge die Regel im Client, müssten Android und
+Warum der Push-Teil hier und nicht im Client entschieden wird: Zugestellt wird
+sofort über FCM/APNs/Web Push (push.send_activity), und was kein Gerät annimmt,
+holen die Apps per Hintergrundabgleich ab (siehe models.PushNotification). Läge die Regel im Client, müssten Android und
 iOS die Schalterlogik doppelt nachbauen und ein abgeschalteter Kanal wäre erst
 nach dem nächsten App-Update wirksam.
 """
@@ -72,6 +72,7 @@ def queue_push(
     body: str,
     dedupe_key: str,
     target: str | None = None,
+    push_to_apps: bool = True,
 ) -> bool:
     """Legt eine App-Benachrichtigung ins Zustellfach.
 
@@ -88,26 +89,26 @@ def queue_push(
     if db.query(PushNotification).filter(PushNotification.dedupe_key == stored_key).first():
         return False
 
-    db.add(PushNotification(
+    eintrag = PushNotification(
         user_id=user.id,
         topic=topic,
         title=title,
         body=body,
         target=target,
         dedupe_key=stored_key,
-    ))
+    )
+    db.add(eintrag)
     try:
         db.commit()
     except IntegrityError:
         # Paralleler Lauf war schneller - derselbe Anlass, nichts zu tun.
         db.rollback()
         return False
-    # Web-App (installiert auf dem Home-Bildschirm, vor allem iPhone): Sie kann
-    # das Abholfach nicht im Hintergrund leeren, also bekommt sie den Anlass
-    # direkt per Web Push. Die Apps holen ihn weiter selbst ab.
+    # Sofort zustellen. Das Fach selbst ist nur der Rückfall für Geräte ohne
+    # Push (siehe push.send_activity).
     from . import push
 
-    push.send_web(db, user, title, body, target)
+    push.send_activity(db, user, eintrag.id, title, body, target, apps=push_to_apps)
     return True
 
 
@@ -126,7 +127,9 @@ def send_email_once(
 
 # --- Die drei Anlässe ------------------------------------------------------
 
-def notify_new_match(db: Session, user: User, match_name: str, match_id: str) -> None:
+def notify_new_match(
+    db: Session, user: User, match_name: str, match_id: str, *, push_to_apps: bool = True
+) -> None:
     """Beide Seiten eines frischen Matches benachrichtigen.
 
     Der Schlüssel hängt an der Match-ID, nicht am Zeitpunkt: ein zweiter Swipe
@@ -140,6 +143,7 @@ def notify_new_match(db: Session, user: User, match_name: str, match_id: str) ->
         body=t("push.match.body", user.language, other=match_name),
         dedupe_key=key,
         target="matches",
+        push_to_apps=push_to_apps,
     )
     send_email_once(
         db, user, NotificationTopic.new_match, key,

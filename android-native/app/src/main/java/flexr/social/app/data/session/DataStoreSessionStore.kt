@@ -33,6 +33,7 @@ class DataStoreSessionStore @Inject constructor(
         val DEVICE_ID = stringPreferencesKey("device_id")
         val USER_ID = stringPreferencesKey("user_id")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val NOTIFICATION_PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")
         val LAST_NOTIFIED_MESSAGE = stringPreferencesKey("last_notified_message_id")
         val PUSH_TOKEN = stringPreferencesKey("push_token")
         val VERIFIED_HINT_DISMISSED = booleanPreferencesKey("verified_hint_dismissed")
@@ -85,6 +86,13 @@ class DataStoreSessionStore @Inject constructor(
 
     override suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.sessionDataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    override suspend fun notificationPermissionAsked(): Boolean =
+        context.sessionDataStore.data.first()[Keys.NOTIFICATION_PERMISSION_ASKED] ?: false
+
+    override suspend fun setNotificationPermissionAsked() {
+        context.sessionDataStore.edit { it[Keys.NOTIFICATION_PERMISSION_ASKED] = true }
     }
 
     override suspend fun pushToken(): String? =

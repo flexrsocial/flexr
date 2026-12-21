@@ -8576,6 +8576,10 @@
   async function refreshUnreadBadge(){
     // Im offenen Chat nicht dazwischenfunken - der markiert gerade als gelesen
     if(currentChatMatchId) return;
+    // Ein vergessener Tab im Hintergrund ist keine Nutzung: Jede Abfrage hielt
+    // das Konto auf "online" und unterdrueckte Erinnerungen. Beim
+    // Zurueckkommen laedt der visibilitychange-Listener sofort nach.
+    if(document.visibilityState === 'hidden') return;
     try{
       matchesCache = await api('/api/matches');
       renderUnreadBadge(matchesCache);
@@ -10125,18 +10129,21 @@
     if(!content || !currentChatMatchId) return;
     // Bei aktiver Chat-Sperre gar nicht erst senden
     if(chatMutedUntil()){ renderChatMuteState(); return; }
+    const matchId = currentChatMatchId;
     input.value = '';
+    chatEntwuerfe.delete(matchId);
     renderSendenKnopf();
     try{
-      await api(`/api/matches/${currentChatMatchId}/messages`, {method: 'POST', body: JSON.stringify({content})});
-      chatEntwuerfe.delete(entwurfFuer);
-      await loadMessages();
-      // Cache auffrischen, damit die Chatliste beim Zurückgehen aktuell ist
-      matchesCache = await api('/api/matches');
-      renderUnreadBadge(matchesCache);
+      await api(`/api/matches/${matchId}/messages`, {method: 'POST', body: JSON.stringify({content})});
     }catch(err){
-      input.value = content;  // getippten Text nicht verlieren
-      renderSendenKnopf();
+      // Getippten Text nicht verlieren - in dem Chat, zu dem er gehoert, auch
+      // wenn inzwischen ein anderer offen ist.
+      if(currentChatMatchId === matchId){
+        if(!input.value) input.value = content;
+        renderSendenKnopf();
+      } else if(token){
+        chatEntwuerfe.set(matchId, content);
+      }
       // Chat-Sperre (evtl. erst während der Sitzung gesetzt): statt Fehler-Toast
       // den Sperr-Hinweis im Chat zeigen. Bei jedem 403 den Profilstatus
       // gegenprüfen, damit der Banner sicher erscheint.
@@ -10158,7 +10165,16 @@
         if(chatMutedUntil()){ renderChatMuteState(); return; }
       }
       toast(err.message || t('chat.sendFailed'));
+      return;
     }
+    // Ab hier ist die Nachricht beim Server. Scheitert nur noch das
+    // Auffrischen, ist das kein Sendefehler: Bis 21.12.2026 stand der Text dann
+    // wieder im Feld, und man schickte ihn ein zweites Mal.
+    await loadMessages();
+    try{
+      matchesCache = await api('/api/matches');
+      renderUnreadBadge(matchesCache);
+    }catch(err){ /* der naechste Abgleich holt es nach */ }
   }
   $('btnChatSend').addEventListener('click', sendChatMessage);
   $('chatInput').addEventListener('input', renderSendenKnopf);

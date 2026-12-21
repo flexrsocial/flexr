@@ -37,6 +37,11 @@ interface SessionStore {
 
     suspend fun setNotificationsEnabled(enabled: Boolean)
 
+    /** Ob nach der Systemberechtigung für Benachrichtigungen schon gefragt wurde. */
+    suspend fun notificationPermissionAsked(): Boolean
+
+    suspend fun setNotificationPermissionAsked()
+
     /**
      * Zuletzt beim Server angemeldeter FCM-Token.
      *

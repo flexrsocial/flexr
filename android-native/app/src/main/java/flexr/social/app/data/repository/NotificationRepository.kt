@@ -10,10 +10,9 @@ import javax.inject.Singleton
 /**
  * Abholfach für die vom Server bereitgelegten App-Benachrichtigungen.
  *
- * FLEXR nutzt kein FCM/APNs — neues Match, wartende Profile und die
- * Inaktivitäts-Erinnerung kommen über denselben Hintergrundabgleich, mit dem
- * [flexr.social.app.notifications.NewMessageWorker] schon neue Nachrichten
- * meldet. Ob ein Anlass überhaupt im Fach landet, entscheidet der Server
+ * Rückfall: Neues Match, wartende Profile und Erinnerungen schickt der Server
+ * seit 21.12.2026 sofort per FCM. Hier liegt nur, was kein Gerät angenommen
+ * hat. Ob ein Anlass überhaupt im Fach landet, entscheidet der Server
  * anhand der Schalter unter "Benachrichtigungen"; die App zeigt nur an, was
  * ihr gereicht wird.
  */

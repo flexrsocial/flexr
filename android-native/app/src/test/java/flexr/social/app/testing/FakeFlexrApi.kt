@@ -182,7 +182,12 @@ open class FakeFlexrApi : FlexrApi {
 
     // ---------- matches.py / messages.py ----------
 
-    override suspend fun getMatches(): List<MatchDto> = nichtVorgesehen("getMatches")
+    override suspend fun getMatches(background: String?): List<MatchDto> {
+        matchesBackground += background
+        return emptyList()
+    }
+
+    val matchesBackground = mutableListOf<String?>()
 
     override suspend fun unmatch(matchId: String) = nichtVorgesehen("unmatch")
 

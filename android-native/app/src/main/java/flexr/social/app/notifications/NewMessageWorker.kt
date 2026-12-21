@@ -19,6 +19,7 @@ import flexr.social.app.R
 import flexr.social.app.core.locale.AppStrings
 import flexr.social.app.data.repository.MatchRepository
 import flexr.social.app.data.session.SessionStore
+import flexr.social.app.push.ChatNotifications
 import kotlinx.coroutines.flow.first
 
 /**
@@ -36,13 +37,14 @@ class NewMessageWorker @AssistedInject constructor(
     private val matchRepository: MatchRepository,
     private val sessionStore: SessionStore,
     private val strings: AppStrings,
+    private val chatNotifications: ChatNotifications,
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
         if (sessionStore.currentToken().isNullOrBlank()) return Result.success()
         if (!sessionStore.notificationsEnabled.first()) return Result.success()
 
-        val matches = runCatching { matchRepository.refresh() }.getOrElse { return Result.retry() }
+        val matches = runCatching { matchRepository.refresh(background = true) }.getOrElse { return Result.retry() }
 
         val unread = matches.filter { it.unreadCount > 0 }
         if (unread.isEmpty()) {
@@ -61,10 +63,14 @@ class NewMessageWorker @AssistedInject constructor(
         if (sessionStore.lastNotifiedMessageId() == newestId) return Result.success()
         sessionStore.setLastNotifiedMessageId(newestId)
 
+        // Der Rückfall meldet nur, was der Push nicht schon gezeigt hat.
+        val open = ChatNotifications.notYetShown(unread, chatNotifications.shownPushes())
+        if (open.isEmpty()) return Result.success()
+
         showNotification(
-            senderNames = unread.map { it.profile.name },
-            totalUnread = unread.sumOf { it.unreadCount },
-            preview = unread.mapNotNull { it.lastMessage }.maxByOrNull { it.createdAt }?.content,
+            senderNames = open.map { it.profile.name },
+            totalUnread = open.sumOf { it.unreadCount },
+            preview = open.mapNotNull { it.lastMessage }.maxByOrNull { it.createdAt }?.content,
         )
         return Result.success()
     }
@@ -117,6 +123,6 @@ class NewMessageWorker @AssistedInject constructor(
     companion object {
         const val WORK_NAME = "flexr_new_messages"
         const val EXTRA_OPEN_CHATS = "open_chats"
-        private const val NOTIFICATION_ID = 1001
+        const val NOTIFICATION_ID = 1001
     }
 }

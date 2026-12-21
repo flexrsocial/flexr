@@ -241,6 +241,8 @@ def send_message(
         current_user.name,
         _benachrichtigungstext(message, other.id),
         "chats",
+        # Je Unterhaltung eine Meldung (siehe push._send_fcm).
+        f"chat:{match_id}",
     )
 
     # Der Absender bekommt sein Original zurück, plus den Zensur-Hinweis

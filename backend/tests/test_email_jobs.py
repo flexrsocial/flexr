@@ -81,9 +81,9 @@ def test_main_wartet_auf_web_pushes_und_meldet_rest(monkeypatch, capsys):
 
     gewartet = []
     monkeypatch.setattr(email_jobs, "run_due_email_jobs", lambda db: {"failed": 0, "inactivity_notified": 2})
-    monkeypatch.setattr(push, "wait_for_web_pushes", lambda: gewartet.append(True) or 0)
+    monkeypatch.setattr(push, "wait_for_pushes", lambda: gewartet.append(True) or 0)
 
     email_jobs.main()
 
     assert gewartet == [True]
-    assert "'web_push_unfinished': 0" in capsys.readouterr().out
+    assert "'push_unfinished': 0" in capsys.readouterr().out

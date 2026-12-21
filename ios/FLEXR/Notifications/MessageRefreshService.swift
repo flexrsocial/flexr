@@ -72,7 +72,7 @@ final class MessageRefreshService {
         guard session.token?.isEmpty == false else { return true }
         guard session.notificationsEnabled else { return true }
 
-        guard let refreshed = try? await matches.refresh() else { return false }
+        guard let refreshed = try? await matches.refresh(background: true) else { return false }
 
         let unread = refreshed.filter { $0.unreadCount > 0 }
         guard !unread.isEmpty else {

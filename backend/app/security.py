@@ -121,22 +121,24 @@ def get_current_user(
 
     # Online-Anzeige: last_seen_at gedrosselt aktualisieren (max. 1 Schreibzugriff
     # pro Minute), damit nicht jeder Request eine DB-Schreiboperation auslöst.
+    #
+    # Hintergrundabgleiche der Apps (WorkManager/BGTaskScheduler, erkennbar an
+    # X-Flexr-Background: 1) zählen nirgends mit: Sonst stünde jemand alle 15
+    # Minuten als "online" da, dessen Telefon in der Tasche steckt.
     now = utcnow()
     dirty = False
+    if request.headers.get("X-Flexr-Background") == "1":
+        return user
     if user.last_seen_at is None or now - user.last_seen_at > timedelta(seconds=60):
         user.last_seen_at = now
         _record_daily_access(db, user)
         dirty = True
 
-    # last_active_at zählt nur echte Vordergrund-Nutzung. Die nativen Apps
-    # gleichen im Hintergrund ab (WorkManager/BGTaskScheduler) und schicken
-    # dabei X-Flexr-Background: 1 - würden diese Abrufe mitzählen, wäre die
-    # Inaktivitäts-Erinnerung nie fällig, weil der Poller den Zeitstempel alle
-    # paar Stunden auffrischt, ohne dass jemand die App geöffnet hat.
-    if request.headers.get("X-Flexr-Background") != "1":
-        if user.last_active_at is None or now - user.last_active_at > timedelta(seconds=60):
-            user.last_active_at = now
-            dirty = True
+    # last_active_at: Grundlage der Inaktivitäts-Erinnerung und der Frage, was
+    # im Abholfach noch neu ist (notifications.pending_for).
+    if user.last_active_at is None or now - user.last_active_at > timedelta(seconds=60):
+        user.last_active_at = now
+        dirty = True
 
     # Ein Commit fuer beide Aktualisierungen zusammen statt bis zu zwei pro
     # Request (beide Bedingungen greifen typischerweise gemeinsam, naemlich

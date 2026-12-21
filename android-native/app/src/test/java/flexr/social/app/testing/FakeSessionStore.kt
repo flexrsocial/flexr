@@ -53,6 +53,14 @@ class FakeSessionStore(
         notificationsState.value = enabled
     }
 
+    private var permissionAsked = false
+
+    override suspend fun notificationPermissionAsked(): Boolean = permissionAsked
+
+    override suspend fun setNotificationPermissionAsked() {
+        permissionAsked = true
+    }
+
     private var gemerkterPushToken: String? = null
 
     override suspend fun pushToken(): String? = gemerkterPushToken

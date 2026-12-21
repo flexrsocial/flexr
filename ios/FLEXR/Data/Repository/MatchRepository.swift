@@ -36,8 +36,8 @@ final class MatchRepository {
     }
 
     @discardableResult
-    func refresh() async throws -> [MatchSummary] {
-        let remote = try await api.matches().map { $0.toDomain() }
+    func refresh(background: Bool = false) async throws -> [MatchSummary] {
+        let remote = try await api.matches(background: background).map { $0.toDomain() }
         store.replaceMatches(remote)
         reload()
         return remote

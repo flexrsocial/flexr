@@ -165,8 +165,14 @@ struct FlexrAPI {
 
     // MARK: - matches.py / messages.py
 
-    func matches() async throws -> [MatchDTO] {
-        try await client.send(.get, "api/matches")
+    /// `background`: Abgleich ohne Nutzer vor dem Bildschirm. Ohne den Header
+    /// galt der Nutzer bei jedem Lauf als aktiv, und der Server hielt Matches
+    /// und Erinnerungen für gesehen (siehe `pendingNotifications`).
+    func matches(background: Bool = false) async throws -> [MatchDTO] {
+        try await client.send(
+            .get, "api/matches",
+            headers: background ? ["X-Flexr-Background": "1"] : [:]
+        )
     }
 
     func unmatch(matchID: String) async throws {

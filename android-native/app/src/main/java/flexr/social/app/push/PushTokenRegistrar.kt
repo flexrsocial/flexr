@@ -77,7 +77,14 @@ class PushTokenRegistrar @Inject constructor(
         val token = sessionStore.pushToken() ?: return
         runCatching {
             api.unregisterPushToken(PushTokenRequestDto(platform = "android", token = token))
-        }.onFailure { Log.i(TAG, "Push-Token nicht abgemeldet: ${it.message}") }
+        }.onFailure {
+            Log.i(TAG, "Push-Token nicht abgemeldet: ${it.message}")
+            // Sitzung abgelaufen (401) oder Konto gesperrt (403): Der Server
+            // behält den Token und schickte weiter Nachrichten eines Kontos,
+            // das hier niemand mehr benutzt. Den Token deshalb bei Google
+            // ungültig machen; beim nächsten Anmelden gibt es einen neuen.
+            runCatching { FirebaseMessaging.getInstance().deleteToken().await() }
+        }
         sessionStore.setPushToken(null)
     }
 

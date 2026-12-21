@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 from app import notifications, push, webpush
 from app.config import settings
-from app.models import NotificationTopic, PushToken, User
+from app.models import NotificationTopic, PushNotification, PushToken, User
 from tests.conftest import TestingSessionLocal, register_user
 
 
@@ -210,7 +210,7 @@ def test_abholfach_anlass_geht_auch_an_die_web_app(client, vapid, monkeypatch):
     register_user(client, "webpush6@example.com")
     db, user = _web_abo("webpush6@example.com")
     angestossen = []
-    monkeypatch.setattr(push, "_send_web_async", lambda *args: angestossen.append(args))
+    monkeypatch.setattr(push, "_send_activity_async", lambda *args: angestossen.append(args))
     monkeypatch.setattr(push.threading, "Thread", _SofortThread)
     try:
         neu = notifications.queue_push(
@@ -218,7 +218,10 @@ def test_abholfach_anlass_geht_auch_an_die_web_app(client, vapid, monkeypatch):
             dedupe_key="test-match-1", target="matches",
         )
         assert neu is True
-        assert angestossen == [(user.id, "Neues Match", "Lena mag dich auch", "matches")]
+        eintrag = db.query(PushNotification).filter_by(user_id=user.id).one()
+        assert angestossen == [
+            (user.id, eintrag.id, ["web"], "Neues Match", "Lena mag dich auch", "matches")
+        ]
     finally:
         db.close()
 
@@ -241,8 +244,8 @@ class _SofortThread:
 
 def test_mail_job_wartet_auf_web_pushes(client, vapid, monkeypatch):
     """Der taegliche Mail-Job ist ein kurzlebiger Prozess. Endet er, sterben
-    die Daemon-Threads von send_web mitten in der Zustellung - deshalb wartet
-    er ueber wait_for_web_pushes() auf sie."""
+    die Daemon-Threads von send_activity mitten in der Zustellung - deshalb wartet
+    er ueber wait_for_pushes() auf sie."""
     import threading
     import time
 
@@ -267,5 +270,5 @@ def test_mail_job_wartet_auf_web_pushes(client, vapid, monkeypatch):
         db.close()
     assert gesendet == []
     freigabe.set()
-    assert push.wait_for_web_pushes(timeout=5) == 0
+    assert push.wait_for_pushes(timeout=5) == 0
     assert gesendet == [_APPLE]

@@ -170,7 +170,7 @@
 // v77: Siegel orange, Landing ueber den Karten, Web-App in der Textspalte.
 // v78: Siegel neu: Lime-Stempel auf dunkler Karte (/promo-seal.js?v=4).
 // v79: Klick aufs Siegel oeffnet in der Web-App den Reiter Registrieren.
-const CACHE = 'flexr-shell-v79';
+const CACHE = 'flexr-shell-v80';
 // Seit dem 15.08.2026 liegt die App unter /app/, an der Wurzel steht die
 // oeffentliche Landingpage. Beide gehoeren in die Shell: die Landingpage,
 // weil sie der Einstieg ist, die App, weil sie offline funktionieren soll.

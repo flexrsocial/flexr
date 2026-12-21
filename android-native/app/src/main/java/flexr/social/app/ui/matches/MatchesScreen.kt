@@ -31,22 +31,43 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import flexr.social.app.R
 import flexr.social.app.core.designsystem.component.EmptyState
 import flexr.social.app.core.designsystem.component.ScreenHeader
 import flexr.social.app.core.designsystem.icon.FlexrIcons
 import flexr.social.app.core.designsystem.theme.FlexrTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 /**
  * Abstand zwischen zwei stillen Hintergrund-Abgleichen, während Matches oder
  * Chats sichtbar sind — gleiche Kadenz wie der Web-Poll (`refreshUnreadBadge`,
- * alle 20s). Nur so lange aktiv, wie der jeweilige Bildschirm komponiert ist:
- * `LaunchedEffect` bricht automatisch ab, sobald er die Komposition verlässt.
+ * alle 20s).
  */
 private const val LIST_POLL_INTERVAL_MS = 20_000L
+
+/**
+ * Hält die Liste aktuell, solange sie wirklich zu sehen ist. Beim Minimieren
+ * bleibt der Bildschirm komponiert; bis 2.7.50 lief der Abgleich deshalb in der
+ * Tasche weiter: Der Nutzer stand als online da, und der Server hielt Matches
+ * und Erinnerungen für gesehen.
+ */
+@Composable
+private fun ListPolling(viewModel: MatchesViewModel) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.refreshOnEnter()
+            while (true) {
+                delay(LIST_POLL_INTERVAL_MS)
+                viewModel.silentRefresh()
+            }
+        }
+    }
+}
 
 /** Alle Matches — der Einstieg ins Profil und von dort in den Chat. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,13 +82,7 @@ fun MatchesScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val incoming by viewModel.incoming.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshOnEnter()
-        while (isActive) {
-            delay(LIST_POLL_INTERVAL_MS)
-            viewModel.silentRefresh()
-        }
-    }
+    ListPolling(viewModel)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(18.dp))
@@ -138,13 +153,7 @@ fun ChatsScreen(
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshOnEnter()
-        while (isActive) {
-            delay(LIST_POLL_INTERVAL_MS)
-            viewModel.silentRefresh()
-        }
-    }
+    ListPolling(viewModel)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(18.dp))

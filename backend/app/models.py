@@ -498,12 +498,9 @@ class User(Base):
     # die Online-Anzeige bei Matches.
     last_seen_at = Column(DateTime, nullable=True)
 
-    # Wie last_seen_at, aber ausdrücklich OHNE die Hintergrundabfragen der
-    # nativen Apps (die schicken X-Flexr-Background: 1, siehe security.py).
-    # last_seen_at taugt deshalb nicht als Grundlage für die
-    # Inaktivitäts-Erinnerung: der WorkManager-Poller frischt es alle paar
-    # Stunden auf, ohne dass der Mensch die App je geöffnet hätte - die
-    # "7 Tage ohne Login"-Mail wäre nie fällig geworden.
+    # Letzte echte Nutzung, Grundlage der Inaktivitäts-Erinnerung. Seit
+    # 21.12.2026 zählen Hintergrundabfragen der Apps (X-Flexr-Background: 1,
+    # siehe security.py) auch bei last_seen_at nicht mehr mit.
     last_active_at = Column(DateTime, nullable=True)
 
     # ---- Sprache ----
@@ -1134,8 +1131,8 @@ class NotificationTopic(str, enum.Enum):
 class PushNotification(Base):
     """Zustellfach für App-Benachrichtigungen.
 
-    FLEXR hat bewusst kein FCM/APNs: die nativen Apps holen ihre
-    Benachrichtigungen per WorkManager bzw. BGTaskScheduler ab und zeigen sie
+    Zugestellt wird sofort (push.send_activity). Was kein Gerät annimmt, holen
+    die nativen Apps per WorkManager bzw. BGTaskScheduler ab und zeigen es
     lokal an (dasselbe Muster wie NewMessageWorker für neue Nachrichten). Ob
     ein Anlass überhaupt zugestellt wird, entscheidet der Server anhand der
     notify_*_push-Schalter - so gilt dieselbe Einstellung für Android und iOS,

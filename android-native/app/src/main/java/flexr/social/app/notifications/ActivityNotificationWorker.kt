@@ -26,9 +26,8 @@ import kotlinx.coroutines.flow.first
  * neues Match, wartende Profile im Suchradius und die Erinnerung nach sieben
  * Tagen ohne Nutzung.
  *
- * Kein FCM — aus demselben Grund wie bei [NewMessageWorker]: FLEXR braucht
- * dafür keinen Google-Dienst, und die Auslieferung über WorkManager reicht für
- * Anlässe, die keine Sekundengenauigkeit verlangen.
+ * Rückfall für Geräte ohne Push: Was der Server per FCM losgeworden ist, liegt
+ * hier nicht mehr bereit.
  *
  * Welche Anlässe überhaupt ankommen, entscheidet der Server anhand der
  * notify_*_push-Schalter. Die App fragt das nicht noch einmal ab: eine zweite

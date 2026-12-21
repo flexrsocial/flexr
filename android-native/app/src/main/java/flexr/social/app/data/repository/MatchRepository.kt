@@ -39,8 +39,9 @@ class MatchRepository @Inject constructor(
 
     suspend fun findMatch(matchId: String): MatchSummary? = matchDao.findById(matchId)?.toDomain()
 
-    suspend fun refresh(): List<MatchSummary> {
-        val remote = apiCall { api.getMatches() }.map { it.toDomain() }
+    /** [background]: Abgleich ohne Nutzer vor dem Bildschirm, zählt nicht als Nutzung. */
+    suspend fun refresh(background: Boolean = false): List<MatchSummary> {
+        val remote = apiCall { api.getMatches(if (background) "1" else null) }.map { it.toDomain() }
         matchDao.replaceAll(remote.map { it.toEntity() })
         return remote
     }

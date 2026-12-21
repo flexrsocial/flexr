@@ -248,8 +248,14 @@ interface FlexrApi {
 
     // ---------- matches.py / messages.py ----------
 
+    /**
+     * [background] = "1" beim Abgleich durch den NewMessageWorker (siehe
+     * [pendingNotifications]). Bis 2.7.50 fehlte das: Alle 15 Minuten galt der
+     * Nutzer als aktiv, stand als online da, und der Server hielt Matches und
+     * Erinnerungen für gesehen - sie kamen nie an.
+     */
     @GET("api/matches")
-    suspend fun getMatches(): List<MatchDto>
+    suspend fun getMatches(@Header("X-Flexr-Background") background: String? = null): List<MatchDto>
 
     @DELETE("api/matches/{matchId}")
     suspend fun unmatch(@Path("matchId") matchId: String)

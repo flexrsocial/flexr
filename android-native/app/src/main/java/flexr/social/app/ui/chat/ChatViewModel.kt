@@ -14,6 +14,7 @@ import flexr.social.app.data.repository.ProfileRepository
 import flexr.social.app.data.repository.SafetyRepository
 import flexr.social.app.domain.model.MatchSummary
 import flexr.social.app.domain.model.Message
+import flexr.social.app.push.ChatNotifications
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -60,7 +61,7 @@ sealed interface ChatEvent {
  * Ein Chatverlauf.
  *
  * Die Nachrichten kommen aus dem lokalen Bestand und werden im Vordergrund
- * regelmäßig aufgefrischt (das Backend bietet kein Push). Beim Abrufen markiert
+ * regelmäßig aufgefrischt. Beim Abrufen markiert
  * der Server die Nachrichten der Gegenseite zugleich als gelesen.
  */
 @HiltViewModel
@@ -72,6 +73,7 @@ class ChatViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val strings: AppStrings,
     private val reviewPrompter: ReviewPrompter,
+    private val chatNotifications: ChatNotifications,
 ) : ViewModel() {
 
     val matchId: String = checkNotNull(savedStateHandle["matchId"])
@@ -114,6 +116,7 @@ class ChatViewModel @Inject constructor(
      * Sichtbarkeit der Ansicht.
      */
     fun startPolling() {
+        chatNotifications.onChatVisible(matchId)
         pollJob?.cancel()
         pollJob = viewModelScope.launch {
             while (isActive) {
@@ -130,6 +133,7 @@ class ChatViewModel @Inject constructor(
 
     /** Abgleich anhalten - aufgerufen, wenn der Chat aus dem Blick geraet. */
     fun stopPolling() {
+        chatNotifications.onChatHidden(matchId)
         pollJob?.cancel()
         pollJob = null
     }

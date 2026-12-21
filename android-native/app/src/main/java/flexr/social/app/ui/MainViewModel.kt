@@ -17,6 +17,7 @@ import flexr.social.app.data.repository.MatchRepository
 import flexr.social.app.data.repository.ProfileRepository
 import flexr.social.app.data.repository.VerificationRepository
 import flexr.social.app.data.restore.RestoreKeyManager
+import flexr.social.app.data.session.SessionStore
 import flexr.social.app.domain.model.Membership
 import flexr.social.app.domain.model.MyProfile
 import flexr.social.app.notifications.MessageNotificationScheduler
@@ -78,6 +79,7 @@ class MainViewModel @Inject constructor(
     private val notificationScheduler: MessageNotificationScheduler,
     private val pushTokenRegistrar: PushTokenRegistrar,
     private val restoreKeyManager: RestoreKeyManager,
+    private val sessionStore: SessionStore,
     matchRepository: MatchRepository,
     private val strings: AppStrings,
 ) : ViewModel() {
@@ -265,6 +267,25 @@ class MainViewModel @Inject constructor(
                         (throwable as? FlexrApiException)?.message ?: strings.get(R.string.reset_err_save),
                     )
                 }
+        }
+    }
+
+    /**
+     * Einmal nach der Benachrichtigungs-Berechtigung fragen, sobald die App
+     * nutzbar ist. Bis 2.7.50 fragte nur der Konto-Reiter: Wer ihn nie
+     * öffnete, bekam ab Android 13 keine einzige Benachrichtigung.
+     */
+    suspend fun shouldAskForNotifications(): Boolean {
+        if (!sessionStore.notificationsEnabled.first() || sessionStore.notificationPermissionAsked()) return false
+        sessionStore.setNotificationPermissionAsked()
+        return true
+    }
+
+    /** Abgelehnt: Schalter im Konto aus, wie bei der Frage dort. */
+    fun onNotificationsDenied() {
+        viewModelScope.launch {
+            sessionStore.setNotificationsEnabled(false)
+            runCatching { pushTokenRegistrar.abmelden() }
         }
     }
 

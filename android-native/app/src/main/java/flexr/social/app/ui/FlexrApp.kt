@@ -1,6 +1,11 @@
 package flexr.social.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -241,18 +247,21 @@ fun FlexrApp(
                         },
                     )
 
-                    is AppState.Ready -> MainGraph(
-                        membership = state.membership,
-                        ownUserId = state.profile.id,
-                        unreadCount = unreadCount,
-                        snackbarHostState = snackbarHostState,
-                        onLogout = viewModel::logout,
-                        onOpenUrl = { context.openExternalPage(it) },
-                        onShowMessage = showMessage,
-                        onShowStickyMessage = showStickyMessage,
-                        notificationTarget = notificationTarget,
-                        onNotificationTargetHandled = onNotificationTargetHandled,
-                    )
+                    is AppState.Ready -> {
+                        NotificationPermissionPrompt(viewModel)
+                        MainGraph(
+                            membership = state.membership,
+                            ownUserId = state.profile.id,
+                            unreadCount = unreadCount,
+                            snackbarHostState = snackbarHostState,
+                            onLogout = viewModel::logout,
+                            onOpenUrl = { context.openExternalPage(it) },
+                            onShowMessage = showMessage,
+                            onShowStickyMessage = showStickyMessage,
+                            notificationTarget = notificationTarget,
+                            onNotificationTargetHandled = onNotificationTargetHandled,
+                        )
+                    }
                 }
             }
         }
@@ -502,6 +511,24 @@ private fun VerificationGraph(
 // ist jetzt Teil des Kontobereichs und wird aufgerufen, nicht erzwungen.
 
 // ---------- Vollständige App ----------
+
+/** Fragt ab Android 13 einmal nach der Systemberechtigung (siehe MainViewModel). */
+@Composable
+private fun NotificationPermissionPrompt(viewModel: MainViewModel) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (!granted) viewModel.onNotificationsDenied() }
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted && viewModel.shouldAskForNotifications()) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}
 
 @Composable
 private fun MainGraph(

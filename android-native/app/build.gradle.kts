@@ -384,8 +384,13 @@ android {
         // auf Registrierung und Freischalt-Bildschirm (ui/components/PromoSeal.kt).
         // 163/2.7.50 am 12.12.2026: Siegel neu wie im Web (Lime-Stempel mit
         // umlaufender Schrift auf dunkler Karte); 162 blieb unveroeffentlicht.
-        versionCode = 163
-        versionName = "2.7.50"
+        // 164/2.7.51 am 21.12.2026: Push. Der 15-Minuten-Abgleich zaehlt nicht
+        // mehr als Nutzung (dadurch kamen Matches und Erinnerungen nie an), die
+        // App fragt nach dem Freischalten selbst nach der Berechtigung (vorher
+        // nur im Konto-Reiter), keine doppelte Chat-Meldung, und die Meldung
+        // verschwindet, sobald der Chat offen ist.
+        versionCode = 164
+        versionName = "2.7.51"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

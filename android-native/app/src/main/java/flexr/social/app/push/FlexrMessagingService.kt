@@ -13,7 +13,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import flexr.social.app.FlexrApplication
 import flexr.social.app.MainActivity
 import flexr.social.app.R
-import flexr.social.app.notifications.NewMessageWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +43,9 @@ class FlexrMessagingService : FirebaseMessagingService() {
     @Inject
     lateinit var tokenRegistrar: PushTokenRegistrar
 
+    @Inject
+    lateinit var chatNotifications: ChatNotifications
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
@@ -62,6 +64,9 @@ class FlexrMessagingService : FirebaseMessagingService() {
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) return
 
+        val tag = message.notification?.tag
+        if (chatNotifications.isOnScreen(tag)) return
+
         // Titel und Text kommen fertig vom Server. Bewusst dort und nicht hier
         // zusammengesetzt: Der Server kennt die Profilsprache des Empfängers,
         // und er zensiert den Text, bevor er ihn auf einen gesperrten
@@ -71,35 +76,41 @@ class FlexrMessagingService : FirebaseMessagingService() {
 
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            if (message.data[DATA_TARGET] == "chats") {
-                putExtra(NewMessageWorker.EXTRA_OPEN_CHATS, true)
-            }
+            // MainActivity prüft den Wert gegen die bekannten Reiter.
+            putExtra(DATA_TARGET, message.data[DATA_TARGET])
         }
         val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
+            // Eigener Request-Code je Meldung, sonst überschreibt die nächste
+            // das Ziel der vorigen (FLAG_UPDATE_CURRENT).
+            this, (tag ?: message.messageId).hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(this, FlexrApplication.CHANNEL_MESSAGES)
+        val isActivity = message.notification?.channelId == FlexrApplication.CHANNEL_ACTIVITY
+        val channel = if (isActivity) FlexrApplication.CHANNEL_ACTIVITY else FlexrApplication.CHANNEL_MESSAGES
+        val notification = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_dumbbell)
             .setColor(android.graphics.Color.parseColor("#FF5A1F"))
             .setContentTitle(titel)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pendingIntent)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setCategory(
+                if (isActivity) NotificationCompat.CATEGORY_SOCIAL else NotificationCompat.CATEGORY_MESSAGE,
+            )
             .setAutoCancel(true)
             .build()
 
-        // Dieselbe ID wie der WorkManager-Abgleich: Holt der später dieselbe
-        // Nachricht noch einmal ab, ersetzt er diese Benachrichtigung, statt
-        // eine zweite danebenzustellen.
-        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
+        // Kennung und Nummer wie beim Firebase-SDK, das im Hintergrund selbst
+        // zeichnet: Dieselbe Unterhaltung ersetzt ihre Meldung in jedem Fall.
+        NotificationManagerCompat.from(this).notify(
+            tag ?: message.messageId,
+            ChatNotifications.PUSH_NOTIFICATION_ID,
+            notification,
+        )
     }
 
     companion object {
-        private const val NOTIFICATION_ID = 1001
-
         /**
          * Schluessel des Ziels in der Datennutzlast des Servers (siehe
          * `backend/app/push.py`).

@@ -480,9 +480,9 @@ def main() -> None:
         result = run_due_email_jobs(db)
     finally:
         db.close()
-    # Web-Pushes laufen in Daemon-Threads (push.send_web) - ohne dieses Warten
+    # Pushes laufen in Daemon-Threads (push.send_activity) - ohne dieses Warten
     # endete der Prozess mitten in den letzten Zustellungen.
-    result["web_push_unfinished"] = push.wait_for_web_pushes()
+    result["push_unfinished"] = push.wait_for_pushes()
     print(result, flush=True)
     if result["failed"]:
         raise SystemExit(1)
