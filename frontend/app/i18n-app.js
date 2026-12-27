@@ -43,6 +43,7 @@
     'common.writeMessage': 'Nachricht schreiben',
     'common.emojiInsert': 'Emoji einfügen',
     'common.statusLoadFailed': 'Status konnte nicht geladen werden.',
+    'common.unexpected': 'Da ist etwas schiefgelaufen. Bitte versuch es noch einmal.',
     'common.deleteFailed': 'Löschen fehlgeschlagen.',
 
     // ---- Kopfzeile / Navigation
@@ -756,6 +757,7 @@
     'common.writeMessage': 'Send a message',
     'common.emojiInsert': 'Insert emoji',
     'common.statusLoadFailed': 'Could not load status.',
+    'common.unexpected': 'Something went wrong. Please try again.',
     'common.deleteFailed': 'Deletion failed.',
 
     'nav.swipe': 'Swipe',

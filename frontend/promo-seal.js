@@ -130,17 +130,23 @@
     var T = TEXT[lang()];
     els.forEach(function(el){
       if(!on){ el.innerHTML = ''; return; }
-      var left = Math.min(state.slots_left, state.slots_total);
-      var vars = { left: left, total: state.slots_total, months: state.months };
+      // Die drei Werte kommen aus der API und landen weiter unten in
+      // innerHTML und in einem aria-label. Heute liefert backend/app/promo.py
+      // dort ganze Zahlen, aber darauf verlaesst sich hier nichts: Number()
+      // macht aus allem anderen NaN statt Markup, das aus dem Attribut
+      // ausbrechen koennte.
+      var total = Number(state.slots_total) || 0;
+      var left = Math.min(Number(state.slots_left) || 0, total);
+      var vars = { left: left, total: total, months: Number(state.months) || 0 };
       var variant = el.getAttribute('data-promo-seal');
       var linked = variant === 'landing' || variant === 'side';
       el.classList.toggle('ps-tilt', linked);
-      var on20 = Math.max(1, Math.ceil(left / state.slots_total * 20));
+      var on20 = Math.max(1, Math.ceil(left / total * 20));
       var ticks = '';
       for(var k = 0; k < 20; k++) ticks += '<i' + (k < on20 ? ' class="on"' : '') + '></i>';
       var inner =
         '<span class="ps-head">' + stamp(T, vars) +
-          '<span><span class="ps-num"><b>' + left + '</b><span>/' + state.slots_total + '</span></span>' +
+          '<span><span class="ps-num"><b>' + left + '</b><span>/' + total + '</span></span>' +
           '<span class="ps-label"><span class="ps-dot" aria-hidden="true"></span>' +
             (left === 1 ? T.labelOne : T.label) + ' · <em>' + T.live + '</em></span></span>' +
         '</span>' +
@@ -159,6 +165,9 @@
 
   function load(){
     if(!document.querySelector('[data-promo-seal]')) return;
+    // Ist die Aktion vorbei, hat stop() schon den Takt abgestellt. Ohne diese
+    // Zeile fragte jedes Zurueckkommen auf den Tab trotzdem wieder nach.
+    if(state && !state.active) return;
     fetch('/api/billing/promo', { credentials: 'omit', headers: { 'Accept': 'application/json' } })
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(data){

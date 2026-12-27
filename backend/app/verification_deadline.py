@@ -1,7 +1,7 @@
 """Frist für die Alters- und Identitätsprüfung.
 
-Regel (seit 08.11.2026): Wer sich registriert, aber nicht innerhalb eines
-Monats seinen Ausweis zur Prüfung einreicht, verliert das Konto - es wird
+Regel (seit 08.11.2026): Wer sich registriert, aber nicht innerhalb von
+30 Tagen seinen Ausweis zur Prüfung einreicht, verliert das Konto - es wird
 samt allen Daten endgültig gelöscht (cleanup.purge_unverified_accounts).
 Bis dahin geht jede Woche eine Mail mit dem Löschdatum raus
 (email_jobs.run_deletion_warnings).
@@ -24,10 +24,10 @@ Wann die Frist beginnt (der späteste dieser Zeitpunkte):
 * Registrierung (``created_at``),
 * Anforderung eines neuen Ausweises durch den Prüfer: Wer rechtzeitig
   eingereicht hat, soll nicht deshalb gelöscht werden, weil die Rückfrage am
-  29. Tag kam - ab der Rückfrage läuft wieder ein voller Monat,
+  29. Tag kam - ab der Rückfrage laufen wieder volle 30 Tage,
 * Einführung der Regel (``RULE_START``): Bestandskonten, die schon länger
-  hängen, werden nicht über Nacht gelöscht, sondern bekommen ebenfalls einen
-  Monat samt Mails.
+  hängen, werden nicht über Nacht gelöscht, sondern bekommen ebenfalls
+  30 Tage samt Mails.
 
 Das Löschdatum ist ein Kalendertag in Wien: Beginn plus
 ``UNVERIFIED_ACCOUNT_DAYS`` Tage. Gelöscht wird beim ersten stündlichen

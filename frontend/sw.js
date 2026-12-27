@@ -164,20 +164,37 @@
 // v71: Hero Entwurf B - Kurzfakten statt Aufzaehlung, Studio-Schild an der Karte.
 // v72: Web-App-Startbereich mit derselben Faktenzeile; i18n-app.js ?v=52;
 // Landing-Karte ohne Studio-Schild, Studio wieder unten ("Wien · Fitinn").
-// v74: Premium-Aktion (acct.promoUntil), i18n-app.js?v=53.
+// v74: Premium-Aktion (acct.promoUntil), i18n-app.js?v=54.
 // v75: Siegel mit Livezaehler der Premium-Aktion (/promo-seal.js?v=1).
 // v76: Siegel flach statt Verlauf (/promo-seal.js?v=2).
 // v77: Siegel orange, Landing ueber den Karten, Web-App in der Textspalte.
 // v78: Siegel neu: Lime-Stempel auf dunkler Karte (/promo-seal.js?v=4).
 // v79: Klick aufs Siegel oeffnet in der Web-App den Reiter Registrieren.
-const CACHE = 'flexr-shell-v80';
+// v81: Gliederung der Rechtsseiten - der Hinweiskasten vor dem ersten <h2>
+// (kuendigen, meldung, widerruf, je DE/EN) trug ein <h3>, die Seite sprang
+// also von h1 auf h3. Jetzt <h2>, mit eigener Regel in legal.css, damit das
+// Aussehen eines Kastentitels bleibt; legal.css deshalb auf ?v=6.
+// Dazu /promo-seal.js?v=6: die Zahlen aus GET /api/billing/promo gehen jetzt
+// als Number() ins Markup, und ist die Aktion vorbei, fragt auch das
+// Zurueckkommen auf den Tab nicht mehr nach.
+// Und in /app/index.html: Die Foto-URL im Fotoraster ging als Einzige
+// unescaped ins Markup, waehrend alle anderen servergelieferten Bildadressen
+// in derselben Datei durch escapeHtml() laufen.
+// v82: Der 1.10.2026 (§ 13a FAGG) ist vorbei - das Markup trug aber weiter
+// den VOR-Stichtag-Zustand als Rueckfall, den legal-status.js nur bei
+// erreichbarer API korrigiert. Ein API-Ausfall haette die Pflichtangaben
+// ausgeblendet. Jetzt steht der Nach-Stichtag-Zustand im Markup
+// (/legal-status.js?v=3, Rechtstexte und App).
+// Dazu ein globaler unhandledrejection-Handler in /app/index.html mit einem
+// neuen Text (common.unexpected) - i18n-app.js auf ?v=54.
+const CACHE = 'flexr-shell-v82';
 // Seit dem 15.08.2026 liegt die App unter /app/, an der Wurzel steht die
 // oeffentliche Landingpage. Beide gehoeren in die Shell: die Landingpage,
 // weil sie der Einstieg ist, die App, weil sie offline funktionieren soll.
 const SHELL = ['/', '/index.html', '/en/', '/en/index.html',
                '/app/', '/app/index.html',
-               '/lang-switch.js?v=2', '/i18n.js?v=7', '/app/i18n-app.js?v=53', '/promo-seal.js?v=5',
-               '/manifest.json', '/favicon.ico', '/legal.css?v=5',
+               '/lang-switch.js?v=2', '/i18n.js?v=7', '/app/i18n-app.js?v=54', '/promo-seal.js?v=6',
+               '/manifest.json', '/favicon.ico', '/legal.css?v=6',
                '/fonts/work-sans.woff2?v=1', '/fonts/oswald.woff2?v=1',
                '/icons/icon-192.png?v=4', '/icons/icon-512.png?v=4'];
 const SHELL_PATHS = new Set(SHELL.map((path) => new URL(path, self.location.origin).pathname));

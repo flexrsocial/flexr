@@ -17,7 +17,6 @@ angemeldete Nutzer, dieses Formular der förmliche.
 """
 
 import logging
-from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session

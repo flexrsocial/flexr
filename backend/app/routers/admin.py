@@ -14,11 +14,9 @@ from ..models import (
     gym_members,
     gym_profile_values,
     AdminUser,
-    Block,
     DailyAccess,
     Gym,
     GymStatus,
-    Match,
     Message,
     ModerationAction,
     Notice,
@@ -27,7 +25,6 @@ from ..models import (
     PhotoRejectionReason,
     PhotoStatus,
     Report,
-    Swipe,
     User,
     UserDevice,
     VerificationRequest,
@@ -1045,7 +1042,6 @@ def delete_photo(
 
 
 import json
-from datetime import datetime as _dt
 
 
 # Ausweisaufnahmen liegen in einem privaten Prefix und bekommen nie eine

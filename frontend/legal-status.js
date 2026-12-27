@@ -11,9 +11,19 @@
  *
  * Maßgeblich ist die Serverzeit (Europe/Vienna) aus GET /api/withdrawal/status,
  * nicht die Uhr im Browser - die lässt sich verstellen. Schlägt der Abruf fehl
- * (API nicht erreichbar), bleibt es beim im HTML hinterlegten Vor-Stichtag-
- * Zustand - das ist vor dem 1. Oktober 2026 ohnehin korrekt und danach nur ein
- * konservativer Fallback (unterhervorgehoben statt fälschlich hervorgehoben).
+ * (API nicht erreichbar), bleibt der im HTML hinterlegte Zustand stehen.
+ *
+ * Dieser hinterlegte Zustand war bis zum 27.12.2026 der VOR-Stichtag-Zustand.
+ * Solange der 1. Oktober 2026 in der Zukunft lag, war das richtig und der
+ * Fallback damit konservativ. Seit der Stichtag vorbei ist, kehrt sich das um:
+ * Ein Ausfall der API hätte die Pflichtangaben nach § 13a FAGG ausgeblendet
+ * und den Footer-Link wieder "Rücktrittsrecht" statt "Vertrag widerrufen"
+ * nennen lassen - also genau den überholten Stand gezeigt.
+ *
+ * Das Markup trägt deshalb jetzt den NACH-Stichtag-Zustand: Pflichtelemente
+ * sichtbar, Link "Vertrag widerrufen" / "Withdraw from contract". Der Fallback
+ * ist damit wieder der rechtlich korrekte, und dieses Skript korrigiert nach
+ * wie vor in beide Richtungen - die Serverzeit bleibt maßgeblich.
  */
 (function () {
   var API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')

@@ -221,3 +221,51 @@ def test_dasselbe_objekt_nicht_zweimal(client, monkeypatch):
     key = _presign(client, headers)["object_key"]
     assert _register(client, headers, key).status_code == 200
     assert _register(client, headers, key).status_code == 400
+
+
+def test_gestoerte_pruefung_wird_der_moderation_gemeldet(client, monkeypatch):
+    """Durchgelassen heisst nicht stillschweigend durchgelassen.
+
+    Die Durchlaessigkeit bei Storage-Stoerungen bleibt (siehe den Test
+    darueber) - ein Ausfall darf den Upload nicht blockieren. Das Foto wartet
+    ohnehin als ``pending`` in der Moderation; dort muss aber ankommen, dass
+    die automatische Pruefung gar nicht stattgefunden hat. Sonst sieht ein
+    ungeprueft angenommenes Foto genauso aus wie ein bestandenes.
+    """
+    def kaputt(key):
+        raise RuntimeError("Storage nicht erreichbar")
+
+    meldungen = []
+    monkeypatch.setattr("app.routers.profiles.inspect_uploaded_photo", kaputt)
+    monkeypatch.setattr(
+        "app.telegram.notify_admin_task", lambda text: meldungen.append(text)
+    )
+
+    headers = register_user(client, "pruefung-gestoert@example.com")
+    presign = _presign(client, headers)
+    resp = _register(client, headers, presign["object_key"])
+
+    assert resp.status_code == 200
+    assert len(resp.json()["photos"]) == 1, "Der Upload muss trotzdem durchgehen"
+    assert meldungen, "Die Moderation wird ueber jedes neue Foto benachrichtigt"
+    assert "ungeprueft" in meldungen[-1], meldungen[-1]
+
+
+def test_bestandene_pruefung_meldet_keinen_warnhinweis(client, monkeypatch):
+    """Gegenprobe: Der Hinweis darf nur im Stoerfall stehen."""
+    meldungen = []
+    monkeypatch.setattr(
+        "app.routers.profiles.inspect_uploaded_photo",
+        lambda key: {"ok": True, "size": 1234, "detected": "image/jpeg"},
+    )
+    monkeypatch.setattr(
+        "app.telegram.notify_admin_task", lambda text: meldungen.append(text)
+    )
+
+    headers = register_user(client, "pruefung-ok@example.com")
+    presign = _presign(client, headers)
+    resp = _register(client, headers, presign["object_key"])
+
+    assert resp.status_code == 200
+    assert meldungen
+    assert "ungeprueft" not in meldungen[-1], meldungen[-1]

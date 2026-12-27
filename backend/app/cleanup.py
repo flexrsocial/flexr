@@ -4,7 +4,7 @@ Aufgaben:
 
 * Endgültige Löschung von Konten nach der 30-Tage-Karenzzeit. Die Selbstlöschung
   (DELETE /api/profiles/me) deaktiviert das Konto nur (deleted_at gesetzt).
-* Konten, die nie einen Ausweis zur Prüfung eingereicht haben, einen Monat
+* Konten, die nie einen Ausweis zur Prüfung eingereicht haben, 30 Tage
   nach der Registrierung (siehe verification_deadline).
 * Temporäre Aufnahmen der Alters- und Identitätsprüfung, die niemand mehr
   braucht: abgebrochene Registrierungen und Vorgänge, bei denen das Löschen

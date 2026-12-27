@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -11,7 +11,6 @@ from ..database import get_db
 from ..message_texts import format_date
 from ..geo import city_for_plz
 from ..models import (
-    GYM_CHOICES,
     MAX_PHOTOS,
     MIN_PHOTOS,
     ConsentType,
@@ -28,7 +27,6 @@ from ..schemas import (
     ConsentRevokeRequest,
     DeleteAccountRequest,
     EmailChangeRequest,
-    OkResponse,
     PasswordChangeRequest,
     TokenResponse,
     MyProfileOut,
@@ -336,6 +334,13 @@ def _foto_befund(object_key: str) -> dict:
     Magic Bytes und ist damit belastbarer als die Behauptung des Clients beim
     Presign. Ohne diese Rueckgabe muesste das Objekt ein zweites Mal gelesen
     werden, nur um dasselbe Ergebnis zu bekommen.
+
+    ``geprueft`` sagt, ob die Pruefung ueberhaupt stattgefunden hat. Ein
+    durchgelassener Upload sah vorher genauso aus wie ein bestandener - der
+    Moderator konnte beides nicht unterscheiden. Am Durchlassen aendert das
+    nichts (die Begruendung oben gilt weiter), es macht nur sichtbar, wenn
+    nicht geprueft werden konnte: Das Foto geht ohnehin als ``pending`` in die
+    Moderation, und die Meldung dorthin sagt es jetzt dazu.
     """
     try:
         befund = inspect_uploaded_photo(object_key)
@@ -346,12 +351,13 @@ def _foto_befund(object_key: str) -> dict:
         code = str(err.response.get("Error", {}).get("Code", ""))
         if code in ("404", "NoSuchKey", "NotFound"):
             logger.info("Foto ohne Objekt im Storage abgewiesen: %s", object_key)
-            return {"ok": False, "size": 0, "detected": None}
+            return {"ok": False, "size": 0, "detected": None, "geprueft": True}
         logger.warning("Foto konnte nicht geprueft werden: %s", object_key, exc_info=True)
-        return {"ok": True, "size": 0, "detected": None}
+        return {"ok": True, "size": 0, "detected": None, "geprueft": False}
     except Exception:  # noqa: BLE001 - siehe Docstring
         logger.warning("Foto konnte nicht geprueft werden: %s", object_key, exc_info=True)
-        return {"ok": True, "size": 0, "detected": None}
+        return {"ok": True, "size": 0, "detected": None, "geprueft": False}
+    befund.setdefault("geprueft", True)
     if not befund["ok"]:
         logger.info(
             "Foto abgewiesen: %s (%s Byte, erkannt: %s)",
@@ -386,8 +392,14 @@ def add_photo(
     # Behauptung des Clients. Ohne diesen Schritt kaeme unter "image/jpeg"
     # beliebiger Inhalt in beliebiger Groesse durch.
     erkannter_typ: dict[str, str | None] = {}
+    # Wurde ein Upload nur durchgelassen, weil die Pruefung selbst gestoert
+    # war? Dann steht das gleich in der Meldung an die Moderation - das Foto
+    # wartet dort ohnehin als "pending".
+    ungeprueft = False
     for key in filter(None, (payload.object_key, payload.thumb_object_key)):
         befund = _foto_befund(key)
+        if not befund.get("geprueft", True):
+            ungeprueft = True
         if not befund["ok"]:
             # Abgewiesenes gleich wegräumen - es läge sonst unter einer
             # öffentlichen Adresse, ohne dass ein Foto dazu gehört.
@@ -424,9 +436,15 @@ def add_photo(
     db.add(photo)
     db.commit()
     db.refresh(current_user)
+    hinweis = (
+        "\n⚠️ Die automatische Dateipruefung war gestoert - dieses Foto wurde "
+        "ungeprueft angenommen. Bitte besonders genau ansehen."
+        if ungeprueft else ""
+    )
     background_tasks.add_task(
         telegram.notify_admin_task,
         f"🆕 Neues Foto zur Prüfung im FLEXR-Admin-Dashboard: {current_user.name}"
+        + hinweis
     )
     return current_user
 

@@ -270,7 +270,6 @@ def apply_restriction(
     """
     user.moderation_action = action.value
     user.moderation_reason = reason
-    from datetime import datetime
 
     user.moderation_action_at = utcnow()
     user.moderation_scope = scope or (

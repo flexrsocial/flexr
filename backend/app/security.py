@@ -185,7 +185,22 @@ def optional_current_user(
     user_id = payload.get("sub")
     if not user_id:
         return None
-    return db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        return None
+    # Dieselbe Sperre wie in get_current_user: Ein Token von vor dem letzten
+    # Passwortwechsel gilt nicht mehr. Hier haengt mehr daran als eine
+    # Zuordnung - der Ruecktritt beendet ein laufendes Stripe-Abo sofort
+    # (routers/withdrawal.py). Ohne diese Zeile koennte genau der Token, den
+    # der Passwortwechsel entwerten sollte, das Abo des Kontos kuendigen.
+    #
+    # Als "nicht angemeldet" zu gelten ist hier der sichere Ausgang und kein
+    # Rechteverlust: Die Erklaerung bzw. Meldung geht weiterhin durch, nur
+    # ohne Zuordnung - und der Kontoinhaber selbst kann sie angemeldet
+    # jederzeit erneut abgeben.
+    if token_predates_password_change(payload, user):
+        return None
+    return user
 
 
 def _country_for_user(user: User) -> str:

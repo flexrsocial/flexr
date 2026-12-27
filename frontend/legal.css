@@ -202,6 +202,18 @@ ol.steps > li::before {
 .box.alarm { border-color: var(--warn); }
 .box.hint { border-color: rgba(255, 90, 31, .35); }
 .box > h3:first-child { margin-top: 0; }
+/* Ueberschrift eines Hinweiskastens, der VOR dem ersten <h2> der Seite steht
+   (kuendigen, meldung, widerruf): in der Gliederung ist sie eine Ebene unter
+   der <h1> und muss deshalb ein <h2> sein - sonst springt die Seite von h1
+   auf h3. Aussehen bleibt das eines Kastentitels: keine Trennlinie, kein
+   Versalsatz, dieselbe Groesse wie .box > h3. */
+.box > h2:first-child {
+  font-family: 'Work Sans', system-ui, sans-serif; font-weight: 600;
+  text-transform: none; letter-spacing: normal;
+  font-size: 15.5px; color: var(--chalk);
+  margin-top: 0; margin-bottom: 6px;
+  border-bottom: none; padding-bottom: 0;
+}
 .box > p:last-child { margin-bottom: 0; }
 
 .flag { color: var(--warn); font-weight: 600; }

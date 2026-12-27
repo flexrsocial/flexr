@@ -6,7 +6,7 @@ dass ein zweiter Schritt bestätigt werden muss, und dass die Bestätigung
 Inhalt, Datum und Uhrzeit der Erklärung wiedergibt.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -424,3 +424,48 @@ def test_betreiber_erfaehrt_vom_ruecktritt(client, monkeypatch):
     assert len(gemeldet) == 1
     assert resp.json()["reference"] in gemeldet[0]
     assert "Rücktrittserklärung" in gemeldet[0]
+
+
+def test_token_von_vor_dem_passwortwechsel_zaehlt_nicht_als_anmeldung(client, mit_smtp):
+    """Ein entwerteter Token darf den Rücktritt nicht mehr dem Konto zuordnen.
+
+    Hintergrund: Der Rücktritt beendet ein laufendes Abo sofort
+    (routers/withdrawal.py). Würde optional_current_user einen Token von vor
+    dem letzten Passwortwechsel noch akzeptieren, könnte genau der Token, den
+    der Passwortwechsel entwerten sollte, das Abo des Kontos kündigen -
+    während get_current_user ihn überall sonst ablehnt.
+
+    Erklären muss trotzdem jeder dürfen (§ 13a FAGG): Die Erklärung geht durch,
+    nur eben ohne Zuordnung.
+    """
+    from app.models import User, WithdrawalDeclaration
+
+    headers = register_raw(client, "widerruf-altertoken@example.com")
+
+    # Passwortwechsel nach der Ausstellung des Tokens. Eine Sekunde Abstand,
+    # weil "iat" in ganzen Sekunden zaehlt (siehe app/security.py).
+    db = TestingSessionLocal()
+    nutzer = db.query(User).filter(User.email == "widerruf-altertoken@example.com").one()
+    nutzer_id = nutzer.id
+    nutzer.password_changed_at = utcnow() + timedelta(seconds=5)
+    db.commit()
+    db.close()
+
+    # Gegenprobe: Ueberall sonst gilt der Token schon nicht mehr.
+    assert client.get("/api/profiles/me", headers=headers).status_code == 401
+
+    resp = client.post("/api/withdrawal", json=_payload(), headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    db = TestingSessionLocal()
+    erklaerung = (
+        db.query(WithdrawalDeclaration)
+        .order_by(WithdrawalDeclaration.received_at.desc())
+        .first()
+    )
+    assert erklaerung is not None
+    assert erklaerung.user_id is None, (
+        "Der entwertete Token darf die Erklaerung nicht dem Konto zuordnen"
+    )
+    assert erklaerung.user_id != nutzer_id
+    db.close()

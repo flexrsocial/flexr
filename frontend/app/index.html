@@ -2665,8 +2665,8 @@
      laufen synchron und damit vor dem DOMContentLoaded, bei dem FlexrI18n die
      data-i18n-Knoten uebersetzt. -->
 <script src="/i18n.js?v=7"></script>
-<script src="/app/i18n-app.js?v=53"></script>
-<script src="/promo-seal.js?v=5" defer></script>
+<script src="/app/i18n-app.js?v=54"></script>
+<script src="/promo-seal.js?v=6" defer></script>
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Zum Inhalt springen</a>
 <div class="app" id="app">
 
@@ -3538,7 +3538,7 @@
         <nav class="legal-link-list settings-list" data-i18n-aria="legal.docs.aria" aria-label="Rechtliche Dokumente">
           <a data-i18n="legal.datenschutz" href="/datenschutz.html" class="legal-link settings-row" data-legal-page="datenschutz.html">Datenschutz</a>
           <a data-i18n="legal.agb" href="/agb.html" class="legal-link settings-row" data-legal-page="agb.html">AGB</a>
-          <a data-i18n="legal.widerruf" href="/widerruf.html" class="legal-link settings-row" data-legal-page="widerruf.html" data-widerruf-link>Rücktrittsrecht</a>
+          <a data-i18n="legal.widerruf" href="/widerruf.html" class="legal-link settings-row" data-legal-page="widerruf.html" data-widerruf-link>Vertrag widerrufen</a>
           <a data-i18n="legal.kuendigen" href="/kuendigen.html" class="legal-link settings-row">Verträge hier kündigen</a>
           <a data-i18n="legal.nutzungsrichtlinien" href="/nutzungsrichtlinien.html" class="legal-link settings-row" data-legal-page="nutzungsrichtlinien.html">Nutzungsrichtlinien</a>
           <a data-i18n="legal.kinderschutz" href="/kinderschutz.html" class="legal-link settings-row" data-legal-page="kinderschutz.html">Kinderschutz</a>
@@ -3718,7 +3718,7 @@
          Seite statt ins Modal, obwohl das Modal ihre Formular-Skripte seit
          diesem Fix genauso ausfuehrt wie bei jeder anderen Rechtsseite. -->
     <a data-i18n="legal.agb" href="/agb.html" class="legal-link" data-legal-page="agb.html">AGB</a>
-    <a data-i18n="legal.widerruf" href="/widerruf.html" class="legal-link" data-legal-page="widerruf.html" data-widerruf-link>Rücktrittsrecht</a>
+    <a data-i18n="legal.widerruf" href="/widerruf.html" class="legal-link" data-legal-page="widerruf.html" data-widerruf-link>Vertrag widerrufen</a>
     <a data-i18n="legal.kuendigen" href="/kuendigen.html" class="legal-link">Verträge hier kündigen</a>
     <a data-i18n="legal.nutzungsrichtlinien" href="/nutzungsrichtlinien.html" class="legal-link" data-legal-page="nutzungsrichtlinien.html">Nutzungsrichtlinien</a>
     <a data-i18n="legal.kinderschutz" href="/kinderschutz.html" class="legal-link" data-legal-page="kinderschutz.html">Kinderschutz</a>
@@ -3976,7 +3976,7 @@
           Rücktrittsrecht nach vollständiger Vertragserfüllung durch FLEXR
           erlischt, wenn die gesetzlichen Voraussetzungen dafür erfüllt sind.</span>
       </label>
-      <p id="istartOct1Hinweis" data-i18n="istart.oct1" style="display:none; font-size:12.5px; color:var(--chalk-dim); margin-top:12px;">
+      <p id="istartOct1Hinweis" data-i18n="istart.oct1" style="font-size:12.5px; color:var(--chalk-dim); margin-top:12px;">
         Informationen zum gesetzlichen Rücktrittsrecht und zur
         Online-Rücktrittsfunktion findest du unter „Rücktrittsrecht“. Die
         Funktion „Vertrag widerrufen“ ist im Bereich „Rechtliches“ der Website
@@ -4693,6 +4693,29 @@
   const FOTO_PLATZHALTER = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#242424"/>' +
     '<circle cx="20" cy="15" r="7" fill="#4a4a4a"/><path d="M6 38c1.5-8 7-12 14-12s12.5 4 14 12z" fill="#4a4a4a"/></svg>');
+  /* Letztes Netz fuer Promises, die niemand abgefangen hat.
+   *
+   * Heute hat die App keine solche Stelle: Die vier async-Listener ohne
+   * eigenes try/catch rufen alle Funktionen auf, die ihre Fehler selbst
+   * behandeln (loadDeck, loadMessages, openLegalModal). Ohne dieses Netz
+   * wuerde die erste kuenftige Abweichung davon aber voellig stumm bleiben -
+   * der Nutzer tippt, und es passiert einfach nichts.
+   *
+   * Bewusst zurueckhaltend: Die Fehlermeldung selbst kommt nie an den Nutzer
+   * (sie ist technisch und oft englisch), sondern nur ein allgemeiner Satz.
+   * Zwei Faelle bleiben ganz still - ein abgebrochener Aufruf (AbortError,
+   * etwa beim Verlassen eines Bildschirms) ist kein Fehler, und eine
+   * abgelaufene Sitzung hat api() schon mit dem Login-Bildschirm beantwortet.
+   */
+  window.addEventListener('unhandledrejection', (e) => {
+    const grund = e && e.reason;
+    const text = String((grund && grund.message) || grund || '');
+    console.error('Unbehandelte Promise-Ablehnung:', grund);
+    if(grund && grund.name === 'AbortError') return;
+    if(/Sitzung abgelaufen|session expired/i.test(text)) return;
+    try{ toast(t('common.unexpected')); }catch(_){ /* Toast noch nicht bereit */ }
+  });
+
   document.addEventListener('error', (e) => {
     const img = e.target;
     if(!(img instanceof HTMLImageElement) || img.src === FOTO_PLATZHALTER) return;
@@ -7567,7 +7590,7 @@
           : (tauschbar ? t('photo.swapTitle') : t('photo.minCountShort', {min: MIN_PHOTOS}));
         // Abgelehnt heisst: Datei schon geloescht - statt eines kaputten Bildes
         // bleibt der Platz leer, das Etikett sagt, was los ist.
-        slot.innerHTML = `${st === 'rejected' ? '' : `<img src="${foto.url}" alt="">`}`
+        slot.innerHTML = `${st === 'rejected' ? '' : `<img src="${escapeHtml(foto.url)}" alt="">`}`
           + `<button type="button" class="remove${darfWeg ? '' : ' swap'}" title="${escapeHtml(knopfText)}" aria-label="${escapeHtml(knopfText)}">`
           + (darfWeg ? ICO_X + ICO_TRASH : ICO_SWAP) + `</button>`
           + (statusLabel ? `<div class="pstatus">${statusLabel}</div>` : '');
@@ -10616,6 +10639,6 @@
 
 })();
 </script>
-<script src="/legal-status.js?v=2" defer></script>
+<script src="/legal-status.js?v=3" defer></script>
 </body>
 </html>

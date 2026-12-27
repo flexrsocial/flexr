@@ -15,12 +15,11 @@ solange der Nutzer noch weiß, was er eingegeben hat.
 import hashlib
 import logging
 import secrets
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .mailer import send_verification_email
 from .models import EmailVerification, User
 from .timeutil import utcnow
 

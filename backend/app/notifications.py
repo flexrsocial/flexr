@@ -13,7 +13,7 @@ iOS die Schalterlogik doppelt nachbauen und ein abgeschalteter Kanal wäre erst
 nach dem nächsten App-Update wirksam.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from hashlib import sha256
 
 from sqlalchemy.exc import IntegrityError

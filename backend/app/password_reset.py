@@ -8,7 +8,7 @@ uebernehmen kann.
 
 import logging
 import secrets
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy.orm import Session
 

@@ -1,6 +1,107 @@
 # FLEXR — Handoff für ein anderes Gerät / Claude Code
 
-Stand: **21.12.2026**
+Stand: **27.12.2026**
+
+## 🔴 Sitzung 27.12.2026: Vollaudit (Website + Backend + Admin + Web-App) — NOCH NICHT DEPLOYED
+
+> **Alles ist nach `main` gepusht, aber NICHT auf dem VPS.** Deploy macht der
+> Nutzer am Hauptrechner. Bis dahin läuft in Produktion der Stand von vorher.
+
+**Umfang:** 4 Module geprüft (40 HTML-Seiten DE/EN, ~14.300 Zeilen Backend,
+`admin.js`, `app/index.html`). Verifikation: **952 Backend-Tests grün**,
+pyflakes 0 Befunde, Browsertests bei 375/768/1440 px.
+
+### Was sich sicherheitsrelevant geändert hat
+
+1. **`optional_current_user()` akzeptierte entwertete Token** (`app/security.py`)
+   Anders als `get_current_user()` prüfte sie nicht auf `password_changed_at`.
+   Über `POST /api/withdrawal` ließ sich damit das **laufende Stripe-Abo des
+   Kontos sofort kündigen** — mit genau dem Token, den der Passwortwechsel
+   entwerten sollte. Jetzt dieselbe Sperre; die Erklärung geht weiterhin
+   durch (§ 13a FAGG), nur ohne Zuordnung.
+   Regressionstest: `tests/test_widerruf.py::test_token_von_vor_dem_passwortwechsel_zaehlt_nicht_als_anmeldung`
+   (nachweislich rot ohne den Fix).
+
+2. **CORS erlaubte localhost in Produktion** (`app/main.py`)
+   `http://localhost:5173` und `:8000` standen mit `allow_credentials=True`
+   auch produktiv in der Freigabeliste. Jetzt nur noch lokal, erkannt am
+   bestehenden Hausmerkmal `frontend_url.startswith("http://")` — demselben,
+   an dem das Admin-Cookie über `Secure` entscheidet.
+   Produktiv verifiziert: `['https://flexr.social']`.
+   **Deploy-Hinweis:** Setzt eine Umgebung `FRONTEND_URL` auf `http://...`,
+   bekommt sie weiterhin die localhost-Freigaben — das ist gewollt.
+
+3. **`/docs`, `/redoc`, `/openapi.json` abgeschaltet** außerhalb lokaler
+   Umgebungen (`app/main.py`). Hinter dem nginx aus `deploy/` waren sie schon
+   nicht erreichbar (nur `/api/` wird geproxied); der Dienst verlässt sich
+   jetzt nicht mehr darauf. **Lokal unverändert verfügbar.**
+
+### § 13a FAGG — Rückfall war seit dem 1.10.2026 überholt
+
+`legal-status.js` blendet die Pflichtangaben nur ein, wenn
+`GET /api/withdrawal/status` erreichbar ist; im Markup stand als Rückfall der
+**Vor-Stichtag-Zustand**. Der Stichtag war der **01.10.2026** — bei einem
+API-Ausfall zeigte die Seite also seit fast drei Monaten den überholten Stand
+(Pflichtangaben ausgeblendet, Footer-Link "Rücktrittsrecht" statt "Vertrag
+widerrufen").
+
+Das Markup trägt jetzt den **Nach-Stichtag-Zustand**; das Skript korrigiert
+nach wie vor in beide Richtungen, die Serverzeit bleibt maßgeblich.
+Betroffen: `widerruf.html`, `agb.html` (je DE/EN), `app/index.html`,
+36 Footer-Links über alle Seiten. `legal-status.js` auf `?v=3`.
+
+### Weitere Fixes
+
+- **Fotoprüfung bleibt durchlässig, meldet den Ausfall aber** (`routers/profiles.py`).
+  Bei Storage-Störungen wird weiter durchgelassen (Begründung vom 15.08.2026
+  gilt) — die Telegram-Meldung an die Moderation sagt jetzt aber dazu, dass
+  ungeprüft angenommen wurde. Das Foto wartet ohnehin als `pending`.
+  2 neue Tests in `test_photo_upload_validierung.py`.
+- **Globaler `unhandledrejection`-Handler** in `app/index.html`. Heute gibt es
+  keine solche Stelle (geprüft: alle 4 async-Listener ohne `try` rufen
+  Funktionen auf, die selbst abfangen) — das Netz fängt die erste künftige
+  Abweichung ab, statt sie stumm verschwinden zu lassen. Zeigt nie die
+  technische Meldung, nur `common.unexpected`; still bei `AbortError` und
+  abgelaufener Sitzung. Neuer Text DE/EN, `i18n-app.js` auf `?v=54`.
+- **Überschriften-Hierarchie** (SEO/A11y): `kuendigen`, `meldung`, `widerruf`
+  (je DE/EN) sprangen von `<h1>` auf `<h3>`; `kuendigen.html` hatte gar kein
+  `<h2>`. Behoben über `.box > h2:first-child` in `legal.css` — **optisch
+  identisch**, im Browser nachgemessen. `legal.css` auf `?v=6`.
+- **`promo-seal.js`**: API-Zahlen gehen als `Number()` ins Markup (vorher
+  ungeprüft in `innerHTML` **und** ein `aria-label`); nach Ende der Aktion
+  fragt das Zurückkommen auf den Tab nicht mehr nach. Auf `?v=6`.
+- **`app/index.html:7570`**: Die Foto-URL im Fotoraster war die einzige
+  servergelieferte Bildadresse ohne `escapeHtml()` — angeglichen.
+- **18 tote Imports** entfernt (Rückstände der `utcnow()`-Migration).
+
+`sw.js` auf **`flexr-shell-v82`**, alle Änderungen dort nach Hausstil
+dokumentiert.
+
+### Geprüft und sauber — hier bewusst NICHTS geändert
+
+Damit das niemand nochmal aufrollt: kein Raw-SQL und kein `except:`
+(reines ORM); IDOR sauber (`_get_match_and_other_id` prüft Mitgliedschaft,
+404 statt 403); alle drei Webhooks signaturgeprüft (Stripe `construct_event`,
+Apple JWS, Google `compare_digest`); JWT mit fester Algorithmenliste und
+getrennten Scopes; **alle 12** Auth-Endpunkte rate-limited; Admin-CSRF-Header
+**serverseitig erzwungen** (`security.py:318`) plus TOTP-2FA; in `admin.js`
+läuft **jeder** Nutzertext durch `escapeHtml`; alle 3 `setInterval` sauber
+gepaart; kein Overflow auf 375/768/1440 px; kein `console.log`, `debugger`
+oder TODO in der ganzen Codebase. Die 4.965 `utcnow()`-Warnungen stammen
+**ausschließlich** aus Drittbibliotheken (jose, botocore) — euer Code ist über
+`timeutil.py` vollständig migriert.
+
+### Zwei Dinge für den Hauptrechner
+
+1. **Die venv unter `backend/venv` ist kaputt.** Der MEGA-Sync hat alle
+   `.py`-Dateien daraus entfernt (nur `__pycache__` blieb), `venv/bin` hat
+   keinen Interpreter. Neu anlegen:
+   `cd backend && python3 -m venv venv && ./venv/bin/pip install -r requirements-dev.txt`
+2. **Auf dem Auditrechner war kein Node.js** — kein JS-Linter/Build möglich.
+   Jede geänderte Datei wurde stattdessen im echten Browser geladen und
+   verifiziert (App: 19 Screens, i18n geladen, keine Parse-Fehler). Ein
+   `npm`-Build am Hauptrechner wäre die letzte fehlende Gegenprobe.
+
 
 ## ⚠️ Dringend zu prüfen: SSH-Zugang zum VPS hat sich geändert (21.09.2026)
 

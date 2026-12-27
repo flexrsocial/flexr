@@ -46,7 +46,24 @@ async def _lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="FLEXR API", lifespan=_lifespan)
+# Erkennt die lokale Entwicklungsumgebung am selben Merkmal, an dem schon das
+# Admin-Cookie entscheidet, ob es "Secure" setzt (routers/admin.py).
+_lokal = settings.frontend_url.startswith("http://")
+
+# /docs, /redoc und /openapi.json beschreiben jede Route samt Schema - auch die
+# des Admin-Bereichs (Moderation, Nutzer-PII, Verifizierungsfotos). Hinter dem
+# nginx aus deploy/ sind sie heute nicht erreichbar, weil dort nur /api/ zum
+# Dienst durchgereicht wird. Darauf verlaesst sich der Dienst aber nicht - das
+# ist dieselbe Ueberlegung, aus der die Schutz-Header unten auch dann gesetzt
+# werden, wenn nginx sie ohnehin schon liefert. Lokal bleibt die Dokumentation
+# wie gehabt.
+app = FastAPI(
+    title="FLEXR API",
+    lifespan=_lifespan,
+    docs_url="/docs" if _lokal else None,
+    redoc_url="/redoc" if _lokal else None,
+    openapi_url="/openapi.json" if _lokal else None,
+)
 
 
 app.state.limiter = limiter
@@ -95,9 +112,27 @@ app.add_middleware(SlowAPIMiddleware)
 # vielen kleinen Antworten (z.B. {"status": "ok"}).
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
+# Die beiden localhost-Adressen sind Entwicklungsadressen (Vite bzw. die API
+# selbst) und standen hier bisher auch in der Produktion. Zusammen mit
+# allow_credentials=True heisst das: Jede Seite, die auf dem Rechner eines
+# angemeldeten Nutzers unter einem dieser Ports ausgeliefert wird, duerfte die
+# echte API mit seinen Zugangsdaten ansprechen. Sie gelten deshalb nur noch
+# lokal - erkannt am selben Merkmal, an dem schon das Admin-Cookie entscheidet,
+# ob es "Secure" setzt (routers/admin.py): ein frontend_url ohne TLS.
+#
+# Die nativen Apps sind davon nicht betroffen: Sie senden keinen Origin-Header
+# und unterliegen der Same-Origin-Policy nicht.
+_cors_origins = [settings.frontend_url]
+if _lokal:
+    # dict.fromkeys haelt die Reihenfolge und wirft Doppelte raus - frontend_url
+    # ist lokal haeufig selbst eine der beiden Adressen.
+    _cors_origins = list(dict.fromkeys(
+        _cors_origins + ["http://localhost:5173", "http://localhost:8000"]
+    ))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url, "http://localhost:5173", "http://localhost:8000"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
