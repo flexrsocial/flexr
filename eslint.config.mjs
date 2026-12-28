@@ -29,9 +29,18 @@ const projektGlobals = {
 
 export default [
   {
-    // Nicht pruefen: Woerterbuecher und Eingabedateien fuer build-en.py sind
-    // reine Datenhalden, und Fremdcode gehoert uns nicht.
-    ignores: ["**/node_modules/**", "backend/**", "android*/**", "ios/**", "tools/**"],
+    // Hier liegt kein JavaScript, das uns gehoert: Python, Kotlin, Swift,
+    // Gradle-Zeug und Fremdcode. Bewusst vollstaendig aufgezaehlt statt per
+    // Negativ-Muster - so faellt beim Dazukommen eines Verzeichnisses auf,
+    // dass jemand eine Entscheidung treffen muss.
+    ignores: [
+      "**/node_modules/**",
+      "backend/**",
+      "android/**",
+      "android-native/**",
+      "ios/**",
+      "docs/**",
+    ],
   },
   js.configs.recommended,
   {
@@ -56,5 +65,17 @@ export default [
     // Der Service Worker laeuft nicht im Fenster, sondern im Worker-Kontext.
     files: ["frontend/sw.js"],
     languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  {
+    // deploy/ecosystem.config.js ist die PM2-Konfiguration: Sie laeuft unter
+    // Node und ist CommonJS (module.exports), nicht Browser-JavaScript. Ohne
+    // diesen Block liest ESLint sie als ES-Modul mit Browser-Globals und
+    // meldet `module` als undefiniert.
+    files: ["deploy/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "commonjs",
+      globals: { ...globals.node },
+    },
   },
 ];

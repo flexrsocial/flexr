@@ -39,7 +39,13 @@ ungeprueft mit. Jetzt gibt es einen dritten CI-Job "Frontend (ESLint)".
   `eslint-plugin-html`, damit auch die `<script>`-Bloecke **in den
   HTML-Dateien** geprueft werden - sonst bliebe `frontend/app/index.html`
   mit ueber 10.000 Zeilen aussen vor, also gerade die wichtigste Datei.
-* Lokal pruefen: `npm ci && npm run lint`.
+* Lokal pruefen: `npm ci && npm run lint`. Geprueft werden 51 Dateien:
+  die 8 eigenstaendigen `.js` und 41 HTML-Dateien unter `frontend/`, dazu
+  `deploy/ecosystem.config.js` (PM2, eigener Block: CommonJS + Node-Globals,
+  nicht Browser) und die ESLint-Konfiguration selbst.
+* Die `ignores`-Liste zaehlt bewusst jedes ausgenommene Verzeichnis einzeln
+  auf, statt mit einem Negativ-Muster zu arbeiten: Kommt ein Verzeichnis dazu,
+  faellt auf, dass jemand entscheiden muss, ob dort JavaScript geprueft wird.
 
 **Ergebnis des ersten Laufs: keine echten Fehler.** Die 28 Meldungen waren
 16 leere `catch`-Bloecke (durchgehend Absicht - jetzt per
