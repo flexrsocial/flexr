@@ -200,7 +200,8 @@
 // Gym-Suche, Listen und Fotos mit der Tastatur bedienbar; i18n-app.js ?v=55.
 // v85: Zurueck-Taste wechselt in der Web-App den Bildschirm, statt sie zu
 //      verlassen.
-const CACHE = 'flexr-shell-v85';
+// v86: Kontosperre nennt, was mit dem Premium-Abo passiert.
+const CACHE = 'flexr-shell-v86';
 // Seit dem 15.08.2026 liegt die App unter /app/, an der Wurzel steht die
 // oeffentliche Landingpage. Beide gehoeren in die Shell: die Landingpage,
 // weil sie der Einstieg ist, die App, weil sie offline funktionieren soll.

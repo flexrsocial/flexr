@@ -654,8 +654,7 @@ def ban_user(
             statement.get("automated_detection"),
             statement.get("legal_basis"),
             statement.get("duration"),
-            t("ban.subscription.web", user.language) if hat_web_abo else None,
-            t("ban.subscription.store", user.language) if user.has_store_premium else None,
+            statement.get("subscription"),
         ],
         lang=user.language,
     )

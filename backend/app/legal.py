@@ -81,7 +81,7 @@ def operator_inline() -> str:
 # steht sichtbar unter "Stand:" auf jeder Seite.
 # ---------------------------------------------------------------------------
 
-TERMS_VERSION: Final = "2026-12-12"           # AGB (7 f: Aktionen mit geschenktem Premium; davor 2026-11-08: Löschung ohne Ausweis nach 30 Tagen)
+TERMS_VERSION: Final = "2026-12-29"           # AGB (17 d: Store-Abo läuft bei einer Kontosperre weiter, bis der Nutzer kündigt; davor 2026-12-12: 7 f, Aktionen mit geschenktem Premium; davor 2026-11-08: Löschung ohne Ausweis nach 30 Tagen)
 PRIVACY_VERSION: Final = "2026-11-09"          # Datenschutzerklärung (Restore Key der Android-App; davor 2026-11-08: Löschfrist für Konten ohne Ausweis)
 AUP_VERSION: Final = "2026-11-03"              # Nutzungsrichtlinien (Behörden, Notrufe und Hilfsangebote in Deutschland)
 LE_GUIDELINES_VERSION: Final = "2026-08-19"    # Strafverfolgungsrichtlinien

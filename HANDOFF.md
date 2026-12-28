@@ -1,6 +1,15 @@
 # FLEXR — Handoff für ein anderes Gerät / Claude Code
 
-Stand: **28.12.2026**
+Stand: **29.12.2026**
+
+## Sitzung 29.12.2026: Store-Abo bei Kontosperre in den Texten — DEPLOYED 29.12.2026
+
+> `sw.js` v86, `admin.js` ?v=14, AGB-Fassung 2026-12-29. **Keine Migration.**
+
+* Ein Abo aus App Store oder Play Store laeuft bei einer Sperre weiter. Das
+  steht jetzt in AGB 17 d, FAQ (DE/EN), Sperr-Mail, Login-Meldung und Admin-Tool.
+* Die Apps zeigen beim Login nur `detail.message`; der Hinweis steckt deshalb in
+  diesem Satz (`moderation._message_for`) - **kein App-Build noetig**.
 
 ## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 4 (Admin-Tool) und offene Empfehlungen — DEPLOYED 29.12.2026
 

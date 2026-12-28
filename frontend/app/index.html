@@ -4672,6 +4672,8 @@
     if(st.facts) zeilen.push(`<strong>${escapeHtml(t('mod.facts'))}</strong> ${escapeHtml(st.facts)}`);
     if(st.scope) zeilen.push(`<strong>${escapeHtml(t('mod.scope'))}</strong> ${escapeHtml(st.scope)}`);
     if(st.duration) zeilen.push(`<strong>${escapeHtml(t('mod.duration'))}</strong> ${escapeHtml(st.duration)}`);
+    // Eigene Zeile und fett: Wer ein Store-Abo hat, muss selbst kuendigen.
+    if(st.subscription) zeilen.push(`<strong>${escapeHtml(st.subscription)}</strong>`);
     if(st.source) zeilen.push(escapeHtml(st.source));
     if(st.automated_detection) zeilen.push(escapeHtml(st.automated_detection));
     if(st.legal_basis) zeilen.push(escapeHtml(st.legal_basis));

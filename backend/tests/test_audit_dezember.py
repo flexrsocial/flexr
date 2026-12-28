@@ -474,6 +474,33 @@ def test_kontosperre_ohne_abo_ruft_stripe_nicht(client, db, monkeypatch):
     assert aufrufe == [] and "Abo" not in mails[0]
 
 
+@pytest.mark.parametrize("sprache, stelle", [
+    ("de", "Kündige es bitte selbst"), ("en", "Please cancel it yourself")])
+def test_kontosperre_weist_auf_weiterlaufendes_store_abo_hin(client, db, monkeypatch, sprache, stelle):
+    """In der Mail und beim Login. Die Apps zeigen dort nur ``message`` - der
+    Hinweis muss deshalb in diesem Satz stehen, nicht nur im ``statement``."""
+    mails = _entscheidungen(monkeypatch)
+    admin, _ = create_admin(client, email="admin-store@example.com")
+    register_user(client, "sperre.store@example.com")
+    user = db.query(User).filter(User.email == "sperre.store@example.com").one()
+    user.language = sprache
+    user.store_premium_until = utcnow() + timedelta(days=10)
+    db.commit()
+    client.post(f"/api/admin/users/{user.id}/ban", headers=admin,
+                json={"reason": "Wiederholte Belästigung"})
+    assert mails[0].count(stelle) == 1
+
+    login = {"email": "sperre.store@example.com", "password": DEFAULT_USER["password"]}
+    detail = client.post("/api/auth/login", json=login).json()["detail"]
+    assert stelle in detail["message"] and stelle in detail["statement"]["subscription"]
+
+    # Abgelaufenes Store-Abo: kein Hinweis mehr.
+    user.store_premium_until = utcnow() - timedelta(days=1)
+    db.commit()
+    detail = client.post("/api/auth/login", json=login).json()["detail"]
+    assert stelle not in detail["message"] and "subscription" not in detail["statement"]
+
+
 @pytest.mark.parametrize("sprache", ["de", "en"])
 @pytest.mark.parametrize("gesperrt", [True, False])
 def test_abo_mails_versprechen_gesperrten_keinen_zugang(monkeypatch, sprache, gesperrt):

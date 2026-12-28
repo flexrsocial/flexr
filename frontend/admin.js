@@ -22,6 +22,9 @@
     t.className = 'toast';
     t.setAttribute('role', 'status');
     t.textContent = msg;
+    // Zwei Meldungen kurz nacheinander: untereinander statt uebereinander.
+    const letzte = [...document.querySelectorAll('.toast')].pop();
+    if(letzte) t.style.top = (letzte.getBoundingClientRect().bottom + 8) + 'px';
     document.body.appendChild(t);
     // Laengere Saetze bleiben laenger stehen: "Aufnahmen konnten nicht
     // geloescht werden" war nach 2,6 Sekunden weg, bevor man es gelesen hatte.
@@ -735,7 +738,7 @@
            und wird deshalb nicht mehr angezeigt. -->
       <div class="detail-row"><span class="k">Stripe-Kunde</span><span class="mono">${escapeHtml(u.stripe_customer_id || '—')}</span></div>
       ${u.promo_premium_until ? `<div class="detail-row"><span class="k">Premium-Aktion</span><span>${u.has_promo_premium ? 'geschenkt bis' : 'abgelaufen am'} ${fmtDateTime(u.promo_premium_until)}</span></div>` : ''}
-      ${u.store_premium_until ? `<div class="detail-row"><span class="k">Store-Abo</span><span>${u.has_store_premium ? 'läuft bis' : 'abgelaufen am'} ${fmtDateTime(u.store_premium_until)}</span></div>` : ''}
+      ${u.store_premium_until ? `<div class="detail-row"><span class="k">Store-Abo</span><span>${u.has_store_premium ? 'läuft bis' : 'abgelaufen am'} ${fmtDateTime(u.store_premium_until)}${u.has_store_premium ? ' – kündigen kann nur der Nutzer, auch bei einer Sperre' : ''}</span></div>` : ''}
       <div class="detail-row"><span class="k">Telefon</span><span>${u.phone ? `${escapeHtml(u.phone)} ${u.phone_verified ? '<span class="pill ok">bestätigt</span>' : '<span class="pill muted">unbestätigt</span>'}` : '—'}</span></div>
       <div class="detail-row"><span class="k">Profil-Verifizierung</span><span>${u.is_verified ? '<span class="pill ok">verifiziert ✓</span>' : '<span class="pill muted">nicht verifiziert</span>'}</span></div>
       <div class="detail-row"><span class="k">Altersprüfung</span><span>${
@@ -858,7 +861,9 @@
           const antwort = await api(`/api/admin/users/${u.id}/ban`, {method: 'POST', body: JSON.stringify({reason})});
           toast(antwort.subscription_ending === true ? 'Nutzer gesperrt. Das Web-Abo endet mit der bezahlten Periode.'
             : antwort.subscription_ending === false ? 'Nutzer gesperrt. Stripe war nicht erreichbar – das Abo wird automatisch nachträglich beendet.'
-            : 'Nutzer gesperrt.'); fertig();
+            : 'Nutzer gesperrt.');
+          if(u.has_store_premium) toast('Das Store-Abo läuft weiter, bis der Nutzer es selbst kündigt. Die Mail und die Meldung beim Login weisen darauf hin.');
+          fertig();
         }
         catch(err){ toast(err.message); }
       });

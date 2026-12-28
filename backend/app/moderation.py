@@ -192,7 +192,28 @@ def statement_of_reasons(
             if user.moderation_basis_detail:
                 grundlage = f"{grundlage}: {user.moderation_basis_detail}"
             aus["legal_basis"] = grundlage
+    if action is ModerationAction.ban:
+        abo = _abo_hinweis(user, sprache)
+        if abo:
+            aus["subscription"] = abo
     return aus
+
+
+def _abo_hinweis(user: User, lang: str) -> str:
+    """Was bei einer Kontosperre mit dem Premium-Abo passiert (AGB Punkt 17 d).
+
+    Das Web-Abo beenden wir selbst. Ein Store-Abo kann nur der Kaeufer
+    kuendigen - und weil er nicht mehr in die App kommt, muss er es hier
+    erfahren.
+    """
+    from .message_texts import t
+
+    teile = []
+    if user.is_subscribed and user.stripe_subscription_id:
+        teile.append(t("ban.subscription.web", lang))
+    if user.has_store_premium:
+        teile.append(t("ban.subscription.store", lang))
+    return " ".join(teile)
 
 
 def _measure_text(user: User, action: ModerationAction, lang: str = "de") -> str:
@@ -245,7 +266,14 @@ _MESSAGE_TEXT = {
 
 def _message_for(user: User, action: ModerationAction, lang: str = "de") -> str:
     schluessel = "mute" if action is ModerationAction.mute else "ban"
-    return _MESSAGE_TEXT[schluessel][lang]
+    satz = _MESSAGE_TEXT[schluessel][lang]
+    if action is ModerationAction.ban and user.has_store_premium:
+        # Die Android- und iOS-App zeigen beim Login nur diesen einen Satz,
+        # nicht das ``statement`` - und gerade dort wurde das Abo gekauft.
+        from .message_texts import t
+
+        satz = f'{satz} {t("ban.subscription.store", lang)}'
+    return satz
 
 
 def apply_restriction(
