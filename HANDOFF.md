@@ -46,6 +46,12 @@ ungeprueft mit. Jetzt gibt es einen dritten CI-Job "Frontend (ESLint)".
 * Die `ignores`-Liste zaehlt bewusst jedes ausgenommene Verzeichnis einzeln
   auf, statt mit einem Negativ-Muster zu arbeiten: Kommt ein Verzeichnis dazu,
   faellt auf, dass jemand entscheiden muss, ob dort JavaScript geprueft wird.
+* **Achtung MEGA-Arbeitskopie:** Der dritte CI-Job steht in
+  `.github/workflows/ci.yml` - und `.github/` fehlt in der MEGA-Kopie
+  vollstaendig, weil MEGA Dotfiles verschluckt (siehe weiter unten im
+  Dokument). Die Aenderung ist trotzdem korrekt auf GitHub und auf dem VPS;
+  nur `diff` gegen MEGA zeigt sie nicht. Wer am CI-Workflow arbeitet, nimmt
+  einen echten Clone, nicht die MEGA-Kopie.
 
 **Ergebnis des ersten Laufs: keine echten Fehler.** Die 28 Meldungen waren
 16 leere `catch`-Bloecke (durchgehend Absicht - jetzt per
