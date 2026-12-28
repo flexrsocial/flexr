@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from typing import Optional
@@ -685,6 +686,16 @@ def mute_user(
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(404, "Nutzer nicht gefunden.")
+    # Es gibt nur einen Platz fuer die Begruendung. Eine Chat-Sperre auf einem
+    # gesperrten Konto ueberschriebe die der Kontosperre - der Betroffene laese
+    # beim Login dann den falschen Grund (Art. 17 DSA). Schreiben kann er
+    # ohnehin nicht.
+    if user.is_banned:
+        raise HTTPException(
+            409,
+            "Dieses Konto ist bereits gesperrt - eine Chat-Sperre hätte keine "
+            "Wirkung und würde die Begründung der Kontosperre überschreiben.",
+        )
     apply_restriction(
         user,
         ModerationAction.mute,
@@ -1041,9 +1052,6 @@ def delete_photo(
     return {"deleted": True}
 
 
-import json
-
-
 # Ausweisaufnahmen liegen in einem privaten Prefix und bekommen nie eine
 # öffentliche URL. Auch die Selfies werden signiert ausgeliefert, damit ein aus
 # dem Admin-Tool kopierter Link nach einer Minute wertlos ist
@@ -1384,26 +1392,42 @@ def update_gym(
     if not gym:
         raise HTTPException(404, "Gym nicht gefunden.")
 
-    data = payload.model_dump(exclude_unset=True)
+    # null heisst wie ein fehlendes Feld: nicht aendern.
+    data = payload.model_dump(exclude_unset=True, exclude_none=True)
     old_name = gym.name
     old_label = gym.label
+    new_plz = data.get("plz", gym.plz)
 
     if "name" in data:
         new_name = data["name"].strip()
         if not new_name:
             raise HTTPException(400, "Name darf nicht leer sein.")
-        if new_name != old_name:
-            # Kollision mit einem anderen bereits vorhandenen Eintrag vermeiden
-            clash = (
-                db.query(Gym)
-                .filter(Gym.id != gym.id, Gym.name.ilike(new_name), Gym.plz == gym.plz)
-                .first()
+    else:
+        new_name = old_name
+
+    if new_name != old_name or new_plz != gym.plz:
+        # Kollision mit einem anderen bereits vorhandenen Eintrag vermeiden.
+        # Gegen die neue PLZ, nicht die alte, und ohne ilike: % und _ im Namen
+        # waeren dort Platzhalter (wie in routers/gyms.suggest_gym).
+        clash = (
+            db.query(Gym)
+            .filter(
+                Gym.id != gym.id,
+                func.lower(Gym.name) == new_name.lower(),
+                Gym.plz == new_plz,
             )
-            if clash:
-                raise HTTPException(
-                    400, "Ein Gym mit diesem Namen und dieser PLZ existiert bereits."
-                )
-            # Profile, die den alten Namen referenzieren, mitziehen
+            .first()
+        )
+        if clash:
+            raise HTTPException(
+                400, "Ein Gym mit diesem Namen und dieser PLZ existiert bereits."
+            )
+
+    if new_name != old_name:
+        # Profile mit dem blossen Namen mitziehen - aber nur, wenn kein anderes
+        # Studio so heisst. Sonst verschob die Korrektur einer einzigen Filiale
+        # ("McFit") alle Bestandsprofile der Kette auf deren neuen Namen.
+        if old_name in gym_profile_values(db, gym):
             db.query(User).filter(User.gym == old_name).update(
                 {User.gym: new_name}, synchronize_session=False
             )

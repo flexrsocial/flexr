@@ -8,7 +8,7 @@ import pytest
 
 from app import cleanup, email_jobs
 from app import verification_deadline as frist
-from app.models import EmailNotification, Photo, User, VerificationRequest, VerificationStatus
+from app.models import Photo, User, VerificationRequest, VerificationStatus
 from tests.conftest import TestingSessionLocal, add_required_photos, register_raw, register_user
 
 # Registrierung nach Einführung der Regel, 10:00 Uhr in Wien.

@@ -6,7 +6,7 @@ solange er nicht geklickt wurde - nicht, ob ein echter Mailserver sie annimmt.
 Der Versand selbst läuft über app/mailer.send_email und ist hier gemockt.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from app import mailer
 from app.email_verification import TOKEN_TTL_HOURS, hash_token

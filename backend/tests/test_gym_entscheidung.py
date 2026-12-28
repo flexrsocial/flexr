@@ -10,7 +10,7 @@ from datetime import timedelta
 import pytest
 
 from app import mailer
-from app.models import Gym, User
+from app.models import User
 from app.timeutil import utcnow
 from tests.conftest import TestingSessionLocal, create_admin, register_user
 

@@ -103,8 +103,6 @@ def test_erkennt_fehlenden_img_src_host_fuer_admin_aufnahmen(pruefer, tmp_path):
         "S3_PUBLIC_BASE_URL=https://flexr.social/photos\n",
         encoding="utf-8")
 
-    import subprocess
-    import sys
     kaputt = tmp_path / "snippet.conf"
     kaputt.write_text(
         'add_header Content-Security-Policy "default-src \'self\'; '

@@ -9,11 +9,10 @@ conftest direkt in die Test-DB, wie in allen anderen Tests.
 
 import pytest
 
-from app.models import Gym, GymStatus, User
+from app.models import Gym, GymStatus
 from tests.conftest import (
     GYM_WIEN,
     TestingSessionLocal,
-    add_required_photos,
     create_admin,
     register_raw,
     register_user,

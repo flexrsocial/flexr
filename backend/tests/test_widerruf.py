@@ -278,8 +278,6 @@ def test_laufendes_abo_wird_beim_ruecktritt_automatisch_gestoppt(client, monkeyp
     """Ist die Erklärung einem Konto mit laufendem Stripe-Abo zugeordnet,
     verhindert der Rücktritt automatisch die nächste Abbuchung - niemand soll
     zusätzlich manuell kündigen müssen, um das zu erreichen."""
-    from app.database import get_db
-    from app.main import app
     from app.models import User, WithdrawalDeclaration
     from app.routers import withdrawal
 

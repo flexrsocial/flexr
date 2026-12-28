@@ -35,6 +35,15 @@ def _strip(v):
     return v.strip() if isinstance(v, str) else v
 
 
+def _einzeilig(v):
+    """Fuer Namen: Umbrueche und mehrfache Leerzeichen zu einem Leerzeichen.
+
+    Der Name steht in Mail-Betreffs, Benachrichtigungen und Listen - ueberall
+    dort ist er genau eine Zeile.
+    """
+    return " ".join(v.split()) if isinstance(v, str) else v
+
+
 def _check_new_password(v):
     """Neue Passwoerter: bcrypt wertet nur die ersten 72 Bytes aus. Laengere
     Passwoerter wuerden stillschweigend gekuerzt - dann sagen wir es lieber."""
@@ -98,7 +107,8 @@ class RegisterRequest(BaseModel):
     # sie schicken das Feld noch nicht. Ohne Angabe bleibt es bei Deutsch.
     language: Optional[Language] = None
 
-    _trim = field_validator("name", "bio", mode="before")(_strip)
+    _trim = field_validator("bio", mode="before")(_strip)
+    _name_einzeilig = field_validator("name", mode="before")(_einzeilig)
 
     @field_validator("birthdate")
     @classmethod

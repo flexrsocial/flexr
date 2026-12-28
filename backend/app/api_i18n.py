@@ -45,6 +45,11 @@ _TEXTE: dict[str, str] = {
     "Mit dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich an – falls du das Passwort nicht mehr weißt, über „Passwort vergessen?“.":
         "There is already an account with this email address. Please log in – if you no longer know the password, use “Forgot password?”.",
     "Diese E-Mail-Adresse ist bereits registriert.": "This email address is already registered.",
+    "Google Play ist gerade nicht erreichbar. Dein Kauf ist nicht verloren - bitte öffne FLEXR in ein paar Minuten noch einmal.":
+        "Google Play cannot be reached right now. Your purchase is not lost - please open FLEXR again in a few minutes.",
+    "Bitte erneut zustellen.": "Please deliver again.",
+    "Dieses Konto ist bereits gesperrt - eine Chat-Sperre hätte keine Wirkung und würde die Begründung der Kontosperre überschreiben.":
+        "This account is already blocked - a chat suspension would have no effect and would overwrite the reasons for the block.",
     "Das ist bereits deine E-Mail-Adresse.": "That is already your email address.",
     "Wegwerf-E-Mail-Adressen sind nicht erlaubt.": "Disposable email addresses are not allowed.",
     "Registrierung von diesem Gerät nicht möglich.": "Registration is not possible from this device.",

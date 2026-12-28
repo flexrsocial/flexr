@@ -36,7 +36,7 @@ from typing import Optional
 
 # Vier Ziffern = Österreich, fünf = Deutschland. Eine Stelle für Schemas und
 # Router, damit die Prüfung nicht wieder an zehn Orten auseinanderläuft.
-PLZ_PATTERN = r"^\d{4,5}$"
+PLZ_PATTERN = r"^[0-9]{4,5}$"
 
 _DATA_DIR = Path(__file__).parent / "data"
 

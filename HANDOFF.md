@@ -2,6 +2,35 @@
 
 Stand: **28.12.2026**
 
+## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 1 (Backend) — NICHT DEPLOYED
+
+> Geaendert ist bisher nur die MEGA-Arbeitskopie (kein Git). Vor dem Deploy
+> in einen echten Clone uebernehmen. **Keine Migration noetig.**
+> Regressionstests: `backend/tests/test_audit_dezember.py`.
+
+* **Chat-Plaetze** (`premium.open_chats_used`): Matches, die die Liste
+  ausblendet (Gegenseite gesperrt, geloescht, blockiert), belegen keinen der
+  drei Gratis-Plaetze mehr. Sie liessen sich vorher nicht aufloesen.
+* **Doppelt bezahlen**: Web-Checkout antwortet mit 409, wenn schon ein Abo aus
+  App Store/Play Store laeuft.
+* **Stripe**: Ein wiederholt zugestelltes `checkout.session.completed` schaltet
+  ein beendetes Abo nicht wieder frei und verknuepft keine zweite Erklaerung.
+* **Store-Abos**: Laufzeit = spaetestes Ende ueber alle Abos des Kontos. Stoert
+  Google (5xx, 429, Netz), kommt 503 statt 200 - Pub/Sub stellt erneut zu.
+* **Gleichzeitige Anfragen** (Registrierung, Adresswechsel, Blockieren,
+  Ruecktritt, Kuendigung, Store-Kauf) enden nicht mehr mit HTTP 500.
+* **Datenschutz**: `/api/cancellation` nennt `effective_at` nur noch
+  Angemeldeten. Das Datum verriet sonst, wer ein Abo hat. In der
+  Bestaetigungsmail steht es weiterhin.
+* **Mail**: Ein Zeilenumbruch im Namen kippte die Match-Mail samt Vorgang.
+  Namen sind jetzt einzeilig, der Betreff wird bereinigt.
+* **Profil**: ausdrueckliches `null` heisst "nicht aendern" (ausser Bio), PLZ
+  nur mit 0-9.
+* **Admin**: Chat-Sperre auf gesperrtem Konto gibt 409 (sie ueberschrieb die
+  Begruendung). Umbenennen einer Filiale verschiebt nicht mehr die ganze Kette;
+  Dubletten werden gegen die neue PLZ geprueft.
+* Ungenutzte Importe in `backend/tests`, `backend/scripts`, `tools` entfernt.
+
 ## Sitzung 27.12.2026: Vollaudit (Website + Backend + Admin + Web-App) — DEPLOYED 28.12.2026
 
 > **Live auf dem VPS seit 28.12.2026, 14:07 Uhr** (Commit `80eccfe`).

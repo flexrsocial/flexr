@@ -2,6 +2,7 @@ import json
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..age import age_on
@@ -206,7 +207,11 @@ def create_block(
     )
     if not existing:
         db.add(Block(blocker_id=current_user.id, blocked_id=payload.user_id))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # uq_block_pair: doppelt getippt, die Sperre steht schon.
+            db.rollback()
     return {"blocked": True}
 
 

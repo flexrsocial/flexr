@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import legal, stripe_client, telegram
@@ -124,6 +125,20 @@ def _end_text(declaration: CancellationDeclaration, lang: str) -> str:
     return t("cancellation.end.next", lang)
 
 
+def _eigene_erklaerung(
+    db: Session, request_id: str, email: str, current_user: User | None
+) -> CancellationDeclaration | None:
+    """Schon gespeicherte Kündigung mit dieser request_id - nur die eigene."""
+    abfrage = db.query(CancellationDeclaration).filter(
+        CancellationDeclaration.request_id == request_id
+    )
+    if current_user is not None:
+        abfrage = abfrage.filter(CancellationDeclaration.user_id == current_user.id)
+    else:
+        abfrage = abfrage.filter(func.lower(CancellationDeclaration.email) == email.lower())
+    return abfrage.first()
+
+
 @router.post("", response_model=CancellationAck, status_code=201)
 @router.post("/", response_model=CancellationAck, status_code=201, include_in_schema=False)
 @limiter.limit("10/hour")
@@ -146,18 +161,9 @@ def declare_cancellation(
     # Erklärenden gehört - sonst gäbe eine erratene id fremde Daten heraus.
     request_id = payload.request_id
     if request_id:
-        eigene = db.query(CancellationDeclaration).filter(
-            CancellationDeclaration.request_id == request_id
-        )
-        if current_user is not None:
-            eigene = eigene.filter(CancellationDeclaration.user_id == current_user.id)
-        else:
-            eigene = eigene.filter(
-                func.lower(CancellationDeclaration.email) == payload.email.lower()
-            )
-        bestehend = eigene.first()
+        bestehend = _eigene_erklaerung(db, request_id, payload.email, current_user)
         if bestehend:
-            return _ack_from(bestehend, payload.email, lang=lang)
+            return _ack_from(bestehend, payload.email, lang=lang, mit_ende=current_user is not None)
         if db.query(CancellationDeclaration.id).filter(
             CancellationDeclaration.request_id == request_id
         ).first():
@@ -188,9 +194,8 @@ def declare_cancellation(
                 konto.stripe_subscription_id,
             )
 
-    declaration = CancellationDeclaration(
+    felder = dict(
         user_id=konto.id if konto else None,
-        request_id=request_id,
         name=payload.name,
         email=payload.email,
         contract_reference=payload.contract_reference,
@@ -204,8 +209,20 @@ def declare_cancellation(
         subscription_cancelled_at=cancelled_at,
         status="eingegangen",
     )
+    declaration = CancellationDeclaration(request_id=request_id, **felder)
     db.add(declaration)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Gleichzeitige Anfrage mit derselben request_id - siehe
+        # withdrawal.declare_withdrawal().
+        db.rollback()
+        bestehend = _eigene_erklaerung(db, request_id, payload.email, current_user)
+        if bestehend:
+            return _ack_from(bestehend, payload.email, lang=lang, mit_ende=current_user is not None)
+        declaration = CancellationDeclaration(request_id=None, **felder)
+        db.add(declaration)
+        db.commit()
     db.refresh(declaration)
 
     kann_mailen = email_configured()
@@ -251,7 +268,9 @@ def declare_cancellation(
         "Kuendigung %s eingegangen (Konto zugeordnet: %s, automatisch: %s)",
         declaration.reference, konto is not None, cancelled_at is not None,
     )
-    return _ack_from(declaration, payload.email, kann_mailen, lang)
+    return _ack_from(
+        declaration, payload.email, kann_mailen, lang, mit_ende=current_user is not None
+    )
 
 
 def _ack_from(
@@ -259,7 +278,17 @@ def _ack_from(
     email: str,
     kann_mailen: bool | None = None,
     lang: str = "de",
+    *,
+    mit_ende: bool,
 ) -> CancellationAck:
+    """Antwort an den Erklärenden.
+
+    ``mit_ende`` nur bei Anmeldung: Das Vertragsende steht ausschließlich dann
+    fest, wenn zur E-Mail-Adresse ein Konto mit Web-Abo gehört. Ohne Anmeldung
+    verriete es jedem, der eine fremde Adresse einträgt, dass diese Person bei
+    FLEXR ist. Der Inhaber der Adresse bekommt das Datum in der
+    Bestätigungsmail (seit 28.12.2026).
+    """
     if kann_mailen is None:
         kann_mailen = declaration.confirmation_sent_at is not None
     hinweis = (
@@ -271,7 +300,7 @@ def _ack_from(
         received_at=declaration.received_at,
         declaration_text=declaration.declaration_text,
         confirmation_sent=kann_mailen,
-        effective_at=declaration.effective_at,
+        effective_at=declaration.effective_at if mit_ende else None,
         status=declaration.status,
         message=t("api.cancellation.received", lang, reference=declaration.reference, hint=hinweis),
     )

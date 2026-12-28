@@ -4,7 +4,7 @@ Bis zum 22.09.2026 gab es nichts davon: Wer sein Passwort vergass, kam nur
 noch ueber den Support in sein Konto.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from app import mailer
 from app.models import PasswordReset, User

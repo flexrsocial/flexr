@@ -138,7 +138,10 @@ def create_checkout(
 
     # Doppelabschluss verhindern. Stripe wuerde anstandslos ein zweites Abo
     # anlegen und zweimal abbuchen; der Nutzer haette davon nichts.
-    if current_user.is_subscribed:
+    # Seit 28.12.2026 zaehlt auch ein laufendes Abo aus App Store oder Play
+    # Store: Wer in der App gekauft hat, konnte im Browser ein zweites Mal
+    # abschliessen und zahlte dann doppelt.
+    if current_user.is_subscribed or current_user.has_store_premium:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Für dieses Konto läuft bereits FLEXR Premium.",
@@ -315,14 +318,43 @@ def handle_stripe_event(event: dict, db: Session) -> None:
     if event_type == "checkout.session.completed":
         user = db.query(User).filter(User.id == obj.get("client_reference_id")).first()
         if user:
-            user.is_subscribed = True
-            user.stripe_customer_id = obj.get("customer")
-            user.stripe_subscription_id = obj.get("subscription")
+            subscription_id = obj.get("subscription")
+            # Stripe wiederholt den Webhook tagelang, wenn wir mit einem Fehler
+            # antworten - etwa weil die Bestaetigungsmail nicht hinausging. Ist
+            # inzwischen ein juengeres Abo-Ereignis angewandt (Ruecktritt,
+            # Kuendigung, neues Abo), darf diese alte Meldung den Status nicht
+            # mehr anfassen: Bis zum 28.12.2026 schaltete sie Premium nach dem
+            # Ende des Abos wieder frei, dauerhaft und unbezahlt.
+            when = _event_time(event)
+            veraltet = (
+                when is not None
+                and user.stripe_event_at is not None
+                and when < user.stripe_event_at
+            )
+            if veraltet:
+                logger.info("Stripe: veralteter Checkout-Abschluss %s", event.get("id"))
+            else:
+                user.is_subscribed = True
+                user.stripe_customer_id = obj.get("customer")
+                user.stripe_subscription_id = subscription_id
+                if when is not None:
+                    user.stripe_event_at = when
 
             # Die juengste noch unverknuepfte Checkout-Erklaerung dieses
             # Nutzers bekommt jetzt die Abo-ID nachgetragen - vorher konnte
-            # sie nicht bekannt sein, es gab ja noch kein Abo.
-            offene_erklaerung = (
+            # sie nicht bekannt sein, es gab ja noch kein Abo. Nur einmal je
+            # Abo: Eine Wiederholung traefe sonst eine Erklaerung aus einem
+            # frueher abgebrochenen Checkout und verfaelschte den Nachweis.
+            schon_verknuepft = subscription_id is not None and (
+                db.query(CheckoutConsent.id)
+                .filter(
+                    CheckoutConsent.user_id == user.id,
+                    CheckoutConsent.stripe_subscription_id == subscription_id,
+                )
+                .first()
+                is not None
+            )
+            offene_erklaerung = None if schon_verknuepft else (
                 db.query(CheckoutConsent)
                 .filter(
                     CheckoutConsent.user_id == user.id,
@@ -342,7 +374,7 @@ def handle_stripe_event(event: dict, db: Session) -> None:
             # erst nach dem commit() und ohne den Rückgabewert zu prüfen.
             _deliver_or_retry(
                 db,
-                f"stripe:subscription-confirmation:{user.stripe_subscription_id or obj.get('id')}",
+                f"stripe:subscription-confirmation:{subscription_id or obj.get('id')}",
                 "subscription_confirmation",
                 lambda: mailer.send_subscription_confirmation(user.email, user.name, user.language),
             )

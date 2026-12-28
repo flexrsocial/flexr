@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import legal, telegram
@@ -112,6 +113,23 @@ def withdrawal_status():
     )
 
 
+def _eigene_erklaerung(
+    db: Session, request_id: str, email: str, current_user: User | None
+) -> WithdrawalDeclaration | None:
+    """Schon gespeicherte Erklärung mit dieser request_id - nur die eigene."""
+    abfrage = db.query(WithdrawalDeclaration).filter(
+        WithdrawalDeclaration.request_id == request_id
+    )
+    if current_user is not None:
+        abfrage = abfrage.filter(WithdrawalDeclaration.user_id == current_user.id)
+    else:
+        abfrage = abfrage.filter(
+            WithdrawalDeclaration.user_id.is_(None),
+            func.lower(WithdrawalDeclaration.email) == email.lower(),
+        )
+    return abfrage.first()
+
+
 @router.post("", response_model=WithdrawalAck, status_code=201)
 @router.post("/", response_model=WithdrawalAck, status_code=201, include_in_schema=False)
 @limiter.limit("10/hour")
@@ -142,17 +160,7 @@ def declare_withdrawal(
     # E-Mail-Adresse einer kontolosen Erklaerung.
     request_id = payload.request_id
     if request_id:
-        eigene = db.query(WithdrawalDeclaration).filter(
-            WithdrawalDeclaration.request_id == request_id
-        )
-        if current_user is not None:
-            eigene = eigene.filter(WithdrawalDeclaration.user_id == current_user.id)
-        else:
-            eigene = eigene.filter(
-                WithdrawalDeclaration.user_id.is_(None),
-                func.lower(WithdrawalDeclaration.email) == payload.email.lower(),
-            )
-        bestehend = eigene.first()
+        bestehend = _eigene_erklaerung(db, request_id, payload.email, current_user)
         if bestehend:
             return _ack_from(
                 bestehend,
@@ -228,9 +236,8 @@ def declare_withdrawal(
             current_user.id,
         )
 
-    declaration = WithdrawalDeclaration(
+    felder = dict(
         user_id=current_user.id if current_user else None,
-        request_id=request_id,
         name=payload.name,
         email=payload.email,
         contract_reference=payload.contract_reference,
@@ -241,8 +248,24 @@ def declare_withdrawal(
         status="eingegangen",
         subscription_stopped_at=subscription_stopped_at,
     )
+    declaration = WithdrawalDeclaration(request_id=request_id, **felder)
     db.add(declaration)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Zwei Anfragen mit derselben request_id gleichzeitig: Die andere war
+        # zwischen Pruefung und Speichern schneller. Bis zum 28.12.2026 sah der
+        # Erklaerende dann HTTP 500, obwohl seine Erklaerung eingegangen war.
+        db.rollback()
+        bestehend = _eigene_erklaerung(db, request_id, payload.email, current_user)
+        if bestehend:
+            return _ack_from(bestehend, payload.email, lang=lang)
+        # Fremd vergebene id - die Erklaerung selbst darf daran nie scheitern.
+        if current_user is not None and subscription_stopped_at is not None:
+            current_user.is_subscribed = False  # vom rollback verworfen
+        declaration = WithdrawalDeclaration(request_id=None, **felder)
+        db.add(declaration)
+        db.commit()
     db.refresh(declaration)
 
     # Ob überhaupt eine Mail rausgehen kann, entscheidet die SMTP-Konfiguration.

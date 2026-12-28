@@ -124,6 +124,15 @@ def _device_id_from(request: Request) -> str | None:
     return device_id if _DEVICE_ID_RE.match(device_id) else None
 
 
+# Mit dem Weg hinaus: Am 02.10.2026 tippte jemand binnen einer Minute 15-mal
+# auf "Registrieren", bis die Drosselung griff - "E-Mail bereits registriert."
+# sagte nicht, was stattdessen zu tun ist.
+EMAIL_VERGEBEN = (
+    "Mit dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich an – "
+    "falls du das Passwort nicht mehr weißt, über „Passwort vergessen?“."
+)
+
+
 def record_device(db: Session, user_id: str, request: Request) -> None:
     """Geräteprüfung: Gerät bei Registrierung/Login erfassen bzw. aktualisieren."""
     device_id = _device_id_from(request)
@@ -242,14 +251,7 @@ def register(
 
     existing = db.query(User).filter(func.lower(User.email) == payload.email).first()
     if existing:
-        # Mit dem Weg hinaus: Am 02.10.2026 tippte jemand binnen einer Minute
-        # 15-mal auf "Registrieren", bis die Drosselung griff - "E-Mail
-        # bereits registriert." sagte nicht, was stattdessen zu tun ist.
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "Mit dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich an – "
-            "falls du das Passwort nicht mehr weißt, über „Passwort vergessen?“.",
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_VERGEBEN)
 
     # Kein eigenes "Interessiert an"-Feld mehr - die Plattform matcht aktuell
     # ausschließlich gegengeschlechtlich (Produktentscheidung).
@@ -294,7 +296,14 @@ def register(
     # spaeter, kappt die Suche ohnehin bei jedem Aufruf (premium.clamp_radius).
     user.search_radius_km = premium.max_radius_km(user)
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Dieselbe Registrierung lief parallel (doppelt getippt, Wiederholung
+        # nach Funkloch) und war zwischen Pruefung und Speichern schneller.
+        # Bis zum 28.12.2026 endete das mit HTTP 500.
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_VERGEBEN)
     db.refresh(user)
 
     # Versionierter Nachweis: welche Fassung der Nutzer akzeptiert bzw. worin er

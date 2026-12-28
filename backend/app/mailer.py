@@ -63,16 +63,22 @@ def send_email(to_address: str, subject: str, text_body: str, html_body: str | N
         )
         return False
 
-    message = EmailMessage()
-    message["From"] = formataddr((settings.mail_from_name, settings.smtp_from))
-    message["To"] = to_address
-    message["Subject"] = subject
-    message["Reply-To"] = settings.support_email
-    message.set_content(text_body)
-    if html_body:
-        message.add_alternative(html_body, subtype="html")
+    # Der Betreff traegt teils einen Profilnamen ("Neues Match mit ..."). Ein
+    # Zeilenumbruch darin ist in einer Kopfzeile verboten - EmailMessage wirft
+    # dann. Bis zum 28.12.2026 geschah das ausserhalb des try und kippte den
+    # Vorgang, der die Mail ausloeste.
+    subject = " ".join(subject.split())
 
     try:
+        message = EmailMessage()
+        message["From"] = formataddr((settings.mail_from_name, settings.smtp_from))
+        message["To"] = to_address
+        message["Subject"] = subject
+        message["Reply-To"] = settings.support_email
+        message.set_content(text_body)
+        if html_body:
+            message.add_alternative(html_body, subtype="html")
+
         context = ssl.create_default_context()
         if settings.smtp_ssl:
             with smtplib.SMTP_SSL(

@@ -35,7 +35,7 @@ def _user(**felder) -> User:
 
 
 def test_vollstaendige_begruendung_nennt_alle_bestandteile():
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
     user = _user()
     apply_restriction(

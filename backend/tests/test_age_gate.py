@@ -154,7 +154,7 @@ def test_single_underage_submission_stays_correctable(client):
 
 def test_repeated_underage_submissions_block_the_device(client):
     """Systematisches Ausprobieren der Altersgrenze läuft in die Sperre."""
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
     from app.models import UnderageSignupAttempt
     from tests.conftest import TestingSessionLocal

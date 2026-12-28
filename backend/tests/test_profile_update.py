@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from tests.conftest import GYM_GRAZ, GYM_WIEN, GYM_WIEN_2, TestingSessionLocal, register_user
 from app.timeutil import utcnow

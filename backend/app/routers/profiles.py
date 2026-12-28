@@ -4,6 +4,7 @@ from datetime import timedelta
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import api_i18n, consents, mailer, premium, telegram
@@ -72,7 +73,14 @@ def update_my_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    fields = payload.model_dump(exclude_unset=True)
+    # null heisst "nicht aendern" - nur die Bio laesst sich entfernen. Alle
+    # anderen Felder sind Pflicht: Ein ausdruecklich geschicktes null lief bis
+    # zum 28.12.2026 gegen die Datenbank und kam als HTTP 500 zurueck.
+    fields = {
+        name: wert
+        for name, wert in payload.model_dump(exclude_unset=True).items()
+        if wert is not None or name == "bio"
+    }
 
     # PLZ und Ort gehören zusammen - der Ort kommt aus dem PLZ-Lookup im Frontend.
     if ("plz" in fields) != ("city" in fields):
@@ -617,7 +625,12 @@ def change_email(
     alt = current_user.email
     current_user.email = neu
     current_user.email_verified_at = None
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Die Adresse wurde zwischen Pruefung und Speichern vergeben.
+        db.rollback()
+        raise HTTPException(409, "Diese E-Mail-Adresse ist bereits registriert.")
     token = issue(db, current_user)
     # Ein freigeschaltetes Konto bekommt die kurze Mail fuer die neue Adresse,
     # nicht die Registrierungsmail mit Willkommen und Pruefschritten.

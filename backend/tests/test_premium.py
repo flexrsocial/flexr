@@ -21,7 +21,7 @@ import pytest
 
 from app import consents
 from app.config import settings
-from app.models import MIN_PHOTOS, ConsentType, Match, Message, Photo, PhotoStatus, Swipe, User
+from app.models import MIN_PHOTOS, ConsentType, Match, Photo, PhotoStatus, Swipe, User
 from tests.conftest import (
     TestingSessionLocal,
     register_user,

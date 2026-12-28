@@ -6,16 +6,13 @@ verstreut in den Themendateien: Wer einen davon rot sieht, soll ohne Suche
 wissen, welcher Fehler zurück ist.
 """
 
-from datetime import datetime
 
-import pytest
 
 from app import storage as app_storage
 from app.config import settings
-from app.models import Photo, PhotoStatus, User, VerificationStatus
+from app.models import Photo, PhotoStatus, User
 from tests.conftest import (
     TestingSessionLocal,
-    activate_user,
     add_approved_photo,
     create_admin,
     register_user,

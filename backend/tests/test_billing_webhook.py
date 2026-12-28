@@ -9,7 +9,6 @@ Getestet wird ``handle_stripe_event`` direkt, ohne Signaturpruefung: Die
 Signatur gehoert Stripe, nicht uns, und liesse sich hier nur nachbauen.
 """
 
-from datetime import datetime, timedelta
 
 from app.models import User
 from app.routers.billing import handle_stripe_event

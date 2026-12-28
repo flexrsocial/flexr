@@ -38,12 +38,12 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import func
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import Session
 
 from . import clients
 from .config import settings
-from .models import Match, Message, Swipe, User
+from .models import Block, Match, Message, Swipe, User
 from .timeutil import utcnow
 
 # Das Like-Fenster laeuft rollierend ab dem ersten Like, nicht ab Mitternacht.
@@ -176,18 +176,42 @@ def _match_ids_with_own_messages(db: Session, user: User) -> set[str]:
 
 
 def open_chats_used(db: Session, user: User) -> int:
-    """Wie viele der eigenen Unterhaltungen noch bestehen.
+    """Wie viele der eigenen Unterhaltungen noch bestehen **und sichtbar sind**.
 
     Aufgeloeste Matches zaehlen nicht mehr mit: Beim Aufloesen verschwindet der
-    Match-Datensatz (die Nachrichten haengen per ON DELETE CASCADE daran), der
-    Platz wird also von selbst frei. Der Join hier faengt den Rest ab - etwa
-    Matches, die durch eine Kontoloeschung der Gegenseite weggefallen sind.
+    Match-Datensatz, der Platz wird also von selbst frei.
+
+    Seit 28.12.2026 zaehlen auch die nicht mehr, die GET /api/matches
+    ausblendet: Gegenseite gesperrt, geloescht (30 Tage Karenz) oder in einer
+    der beiden Richtungen blockiert. Das Match besteht dort weiter, taucht aber
+    in keiner Liste auf - es belegte einen der drei Plaetze, und der Rat "Loese
+    ein Match auf" liess sich nicht befolgen.
     """
     eigene = _match_ids_with_own_messages(db, user)
     if not eigene:
         return 0
     return (
-        db.query(func.count(Match.id)).filter(Match.id.in_(eigene)).scalar() or 0
+        db.query(func.count(Match.id))
+        .join(
+            User,
+            or_(
+                and_(Match.user_a_id == user.id, User.id == Match.user_b_id),
+                and_(Match.user_b_id == user.id, User.id == Match.user_a_id),
+            ),
+        )
+        .filter(
+            Match.id.in_(eigene),
+            User.deleted_at.is_(None),
+            User.is_banned.is_(False),
+            ~exists().where(
+                or_(
+                    and_(Block.blocker_id == user.id, Block.blocked_id == User.id),
+                    and_(Block.blocker_id == User.id, Block.blocked_id == user.id),
+                )
+            ),
+        )
+        .scalar()
+        or 0
     )
 
 
@@ -212,10 +236,10 @@ def ensure_chat_allowed(
     """
     if not settings.premium_enabled or user.is_premium:
         return
-    eigene = _match_ids_with_own_messages(db, user)
-    if match_id in eigene:
+    if match_id in _match_ids_with_own_messages(db, user):
         return  # laeuft schon, belegt seinen Platz bereits
-    if len(eigene) < settings.free_open_chats:
+    # Dieselbe Zaehlung, die auch die Oberflaeche anzeigt (open_chats_remaining).
+    if open_chats_used(db, user) < settings.free_open_chats:
         return
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,

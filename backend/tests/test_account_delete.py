@@ -1,8 +1,7 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from tests.conftest import TestingSessionLocal, register_user
 from tests.test_swipes_and_matches import make_pair
-from app import mailer
 from app.cleanup import purge_deleted_users
 from app.models import User
 from app.routers import profiles as profiles_router

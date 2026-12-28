@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from tests.conftest import TestingSessionLocal, register_user
 from tests.test_messages import make_match

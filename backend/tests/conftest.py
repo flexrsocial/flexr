@@ -197,7 +197,6 @@ def mark_email_confirmed(client, headers):
     Der echte Weg führt über den Token aus der Mail; hier zählt nur, dass die
     Vorbedingung erfüllt ist - analog zu activate_user() und add_approved_photo().
     """
-    from datetime import datetime
 
     from app.models import User
 
@@ -222,7 +221,6 @@ def activate_user(client, headers):
     deshalb wird der Zustand direkt in die Test-DB geschrieben, analog zu
     add_approved_photo().
     """
-    from datetime import datetime
 
     from app.models import User
 

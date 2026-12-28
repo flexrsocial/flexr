@@ -1,12 +1,11 @@
 """Probemonat und Aufräumen rund um die Alters- und Identitätsprüfung."""
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
 from app import storage as app_storage
 from app.cleanup import purge_deleted_users, purge_stale_verification_uploads
-from app.config import settings
 from app.models import User, VerificationRequest
 from tests.conftest import TestingSessionLocal, create_admin, register_raw
 from tests.test_verification import FULL_CHECKLIST, _add_photo, _complete_submission

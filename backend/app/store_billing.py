@@ -47,6 +47,8 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -69,6 +71,17 @@ GRACE = timedelta(hours=16)
 
 class StoreVerificationError(Exception):
     """Der Beleg ist nicht gueltig, nicht fuer uns oder nicht zu pruefen."""
+
+
+class StoreUnavailableError(Exception):
+    """Der Store antwortet gerade nicht - ueber den Kauf sagt das nichts.
+
+    Bewusst keine Unterklasse von StoreVerificationError: Ein abgelehnter
+    Beleg ist erledigt, eine Stoerung muss wiederholt werden. Bis zum
+    28.12.2026 galt beides gleich - fiel Google beim Eintreffen einer
+    Benachrichtigung aus, wurde sie quittiert, und Verlaengerung oder
+    Erstattung gingen verloren.
+    """
 
 
 # ---------------------------------------------------------------------------
@@ -319,16 +332,19 @@ def _google_access_token() -> str:
     signatur = schluessel.sign(zu_signieren, padding.PKCS1v15(), hashes.SHA256())
     assertion = zu_signieren + b"." + base64.urlsafe_b64encode(signatur).rstrip(b"=")
 
-    antwort = requests.post(
-        _GOOGLE_TOKEN_URL,
-        data={
-            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-            "assertion": assertion.decode(),
-        },
-        timeout=15,
-    )
+    try:
+        antwort = requests.post(
+            _GOOGLE_TOKEN_URL,
+            data={
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": assertion.decode(),
+            },
+            timeout=15,
+        )
+    except requests.RequestException as fehler:
+        raise StoreUnavailableError("Google-Anmeldung nicht erreichbar.") from fehler
     if antwort.status_code != 200:
-        raise StoreVerificationError(
+        raise StoreUnavailableError(
             f"Google-Anmeldung fehlgeschlagen ({antwort.status_code})."
         )
     daten = antwort.json()
@@ -372,12 +388,18 @@ def google_subscription_from_token(purchase_token: str) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9._-]{10,4000}", purchase_token) or ".." in purchase_token:
         raise StoreVerificationError("Ungueltiger Kauf-Token.")
 
-    antwort = requests.get(
-        f"{_GOOGLE_API}/applications/{settings.google_package_name}"
-        f"/purchases/subscriptionsv2/tokens/{purchase_token}",
-        headers={"Authorization": f"Bearer {_google_access_token()}"},
-        timeout=15,
-    )
+    kopfzeilen = {"Authorization": f"Bearer {_google_access_token()}"}
+    try:
+        antwort = requests.get(
+            f"{_GOOGLE_API}/applications/{settings.google_package_name}"
+            f"/purchases/subscriptionsv2/tokens/{purchase_token}",
+            headers=kopfzeilen,
+            timeout=15,
+        )
+    except requests.RequestException as fehler:
+        raise StoreUnavailableError("Google nicht erreichbar.") from fehler
+    if antwort.status_code == 429 or antwort.status_code >= 500:
+        raise StoreUnavailableError(f"Google antwortet mit {antwort.status_code}.")
     if antwort.status_code == 404:
         raise StoreVerificationError("Google kennt diesen Kauf nicht.")
     if antwort.status_code != 200:
@@ -461,8 +483,25 @@ KAUF_GEHOERT_ANDEREM_KONTO = (
 )
 
 
+def _store_premium_bis(db: Session, user_id: str) -> datetime | None:
+    """Laufzeitende ueber **alle** Store-Abos dieses Kontos.
+
+    Ein Konto kann mehrere Zeilen haben (iPhone und Android, oder ein
+    abgelaufenes und ein neu abgeschlossenes Abo). Bis zum 28.12.2026 zaehlte
+    nur die zuletzt gemeldete: Die Ablaufmeldung des alten Abos beendete damit
+    das bezahlte neue.
+    """
+    db.flush()
+    spaetestes = (
+        db.query(func.max(StoreSubscription.expires_at))
+        .filter(StoreSubscription.user_id == user_id)
+        .scalar()
+    )
+    return spaetestes + GRACE if spaetestes else None
+
+
 def apply_subscription(
-    db: Session, user: User | None, beleg: dict[str, Any]
+    db: Session, user: User | None, beleg: dict[str, Any], *, _wiederholt: bool = False
 ) -> StoreSubscription | None:
     """Traegt einen geprueften Kauf ein und setzt die Berechtigung.
 
@@ -519,8 +558,6 @@ def apply_subscription(
         # haetten zwei Konten Premium fuer einmal Geld. Das alte Konto verliert
         # die Berechtigung im selben Zug.
         vorher = db.query(User).filter(User.id == zeile.user_id).first()
-        if vorher is not None:
-            vorher.store_premium_until = None
         logger.info(
             "Store-Abo %s/%s wechselt das Konto: %s -> %s",
             beleg["provider"].value,
@@ -529,6 +566,9 @@ def apply_subscription(
             user.id,
         )
         zeile.user_id = user.id
+        if vorher is not None:
+            # Was dem alten Konto bleibt - in der Regel nichts.
+            vorher.store_premium_until = _store_premium_bis(db, vorher.id)
 
     # Aeltere Signatur als der schon angewandte Stand: eine verspaetete Meldung.
     # Bis zum 14.10.2026 setzte eine wiederholt zugestellte, alte
@@ -558,10 +598,17 @@ def apply_subscription(
 
     # Aus der Zeile, nicht aus dem Beleg: Bei einer veralteten Meldung gilt der
     # schon bekannte Stand - auch fuer ein Konto, zu dem der Kauf gerade wandert.
-    konto = user or db.query(User).filter(User.id == zeile.user_id).first()
-    if konto is not None:
-        konto.store_premium_until = (
-            zeile.expires_at + GRACE if zeile.expires_at else None
-        )
-    db.commit()
+    try:
+        konto = user or db.query(User).filter(User.id == zeile.user_id).first()
+        if konto is not None:
+            konto.store_premium_until = _store_premium_bis(db, konto.id)
+        db.commit()
+    except IntegrityError:
+        # uq_store_subscription: Die App reicht denselben Kauf beim Abschluss
+        # und beim Start ein - laufen beide gleichzeitig, steht die Zeile beim
+        # zweiten Versuch schon da und wird nur noch fortgeschrieben.
+        db.rollback()
+        if _wiederholt:
+            raise
+        return apply_subscription(db, user, beleg, _wiederholt=True)
     return zeile

@@ -22,7 +22,6 @@ Rueckgabewert 0 = alles sauber, 1 = Befunde (Details auf stdout).
 
 import json
 import re
-import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]

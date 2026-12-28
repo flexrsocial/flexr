@@ -100,6 +100,13 @@ def google_purchase(
         # wirklich gutgeschrieben wurde.
         if not beleg["_acknowledged"] and beleg["expires_at"]:
             store_billing.google_acknowledge(beleg["product_id"], payload.purchase_token)
+    except store_billing.StoreUnavailableError as fehler:
+        logger.warning("Play-Kauf nicht pruefbar (user=%s): %s", current_user.id, fehler)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Google Play ist gerade nicht erreichbar. Dein Kauf ist nicht "
+            "verloren - bitte öffne FLEXR in ein paar Minuten noch einmal.",
+        )
     except store_billing.StoreVerificationError as fehler:
         logger.warning("Play-Kauf abgelehnt (user=%s): %s", current_user.id, fehler)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(fehler))
@@ -202,6 +209,10 @@ async def google_notifications(
             store_billing.google_subscription_from_token, abo["purchaseToken"]
         )
         await run_in_threadpool(store_billing.apply_subscription, db, None, beleg)
+    except store_billing.StoreUnavailableError as fehler:
+        # Nicht quittieren: Pub/Sub stellt die Nachricht dann erneut zu.
+        logger.warning("Play-Benachrichtigung vertagt: %s", fehler)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Bitte erneut zustellen.")
     except store_billing.StoreVerificationError as fehler:
         logger.info("Play-Benachrichtigung ohne Wirkung: %s", fehler)
     return {"received": True}
