@@ -39,6 +39,11 @@ FRONTEND = HIER.parent.parent / "frontend"
 GYMS = HIER / "gyms.json"
 SITE = "https://flexr.social"
 HEUTE = dt.date.today().isoformat()
+#: Tag, an dem gyms.json zuletzt abgerufen wurde. Nach `--refresh` hier
+#: nachziehen. Bis zum 28.12.2026 stand an dieser Stelle das Datum des Laufs:
+#: Jede Aenderung am Layout gab die Liste als tagesaktuell aus, und keine Seite
+#: galt je als unveraendert.
+GYMS_STAND = "24.11.2026"
 
 # Startaktion seit 07.11.2026 ohne Enddatum: voller Suchumkreis bis 1100 km
 # (ganz AT+DE) auch ohne Premium (backend/app/config.radius_free_for_all). Bis
@@ -668,7 +673,7 @@ STIL = """<style>
   .head-cta{ padding:12px 16px; }
   .crumbs{ font-size:13px; color:var(--chalk-dim); margin:0 0 14px; }
   .crumbs a{ color:var(--chalk-dim); }
-  .crumbs a:hover{ color:var(--chalk); }
+  @media (hover:hover){ .crumbs a:hover{ color:var(--chalk); } }
   .cta-box{ margin:28px 0; padding:18px; border:1px solid rgba(255,90,31,.35); border-radius:14px; background:var(--surface); }
   .cta-box p{ margin:0; }
   .cta-box .btn{ margin-top:14px; text-decoration:none; }
@@ -712,7 +717,7 @@ FUSS = """  <nav class="nav-legal" aria-label="Rechtliche Seiten">
     <a href="/impressum.html">Impressum</a>
     <a href="/datenschutz.html">Datenschutz</a>
     <a href="/agb.html">AGB</a>
-    <a href="/widerruf.html" data-widerruf-link>Rücktrittsrecht</a>
+    <a href="/widerruf.html" data-widerruf-link>Vertrag widerrufen</a>
     <a href="/kuendigen.html">Verträge hier kündigen</a>
     <a href="/nutzungsrichtlinien.html">Nutzungsrichtlinien</a>
     <a href="/sicherheit.html">Sicherheit</a>
@@ -763,22 +768,27 @@ def seite(*, url: str, titel: str, beschreibung: str, og_titel: str,
 <meta property="og:image" content="{SITE}/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FLEXR — Dating für Gym-People in Österreich und Deutschland.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(og_titel)}">
+<meta name="twitter:description" content="{e(beschreibung)}">
+<meta name="twitter:image" content="{SITE}/og-image.png">
+<meta name="twitter:image:alt" content="FLEXR — Dating für Gym-People in Österreich und Deutschland.">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=4">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png?v=1">
 <link rel="preload" href="/fonts/oswald.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/legal.css?v=5">
+<link rel="stylesheet" href="/legal.css?v=7">
 {jsonld(graph)}
 {STIL}
 </head>
 <body>
 <a class="skip-link" href="#main-content">Zum Inhalt springen</a>
 <div class="wrap">
-  <div class="legal-head">
+  <header class="legal-head">
     <a class="brand" href="/" aria-label="FLEXR Startseite">FLE<span>X</span>R</a>
     <a class="head-cta" href="/app/#registrieren">Gratis loslegen</a>
-  </div>
+  </header>
 
   <main id="main-content">
   <nav class="crumbs" aria-label="Brotkrumen">{krumen_html}</nav>
@@ -793,7 +803,7 @@ def seite(*, url: str, titel: str, beschreibung: str, og_titel: str,
 
 {FUSS}
 </div>
-<script src="/legal-status.js?v=2" defer></script>
+<script src="/legal-status.js?v=3" defer></script>
 </body>
 </html>
 """
@@ -889,7 +899,7 @@ def stadtseite(stadt: dict, gyms: list[dict]) -> str:
 {liste}
   <p class="note">FLEXR ist mit den genannten Studios nicht verbunden und wird
   von ihnen nicht empfohlen. Die Liste zeigt nur, welche Studios in der App
-  auswählbar sind (Stand: {dt.date.today().strftime('%d.%m.%Y')}).</p>
+  auswählbar sind (Stand: {GYMS_STAND}).</p>
 
   <h2>Ideen fürs erste Date in {e(name)}</h2>
   <p>Wer gern trainiert, muss sich nicht im Kaffeehaus gegenübersitzen. Ein
@@ -1245,7 +1255,7 @@ def main() -> None:
     if "--refresh" in sys.argv:
         gyms = gyms_abrufen()
         GYMS.write_text(json.dumps(gyms, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        print(f"{len(gyms)} Gyms abgerufen")
+        print(f"{len(gyms)} Gyms abgerufen - GYMS_STAND in diesem Skript auf heute setzen")
     gyms = gyms_laden()
 
     seiten: dict[str, str] = {"/gym-dating.html": hub(gyms)}

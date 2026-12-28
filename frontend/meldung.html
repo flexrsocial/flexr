@@ -19,21 +19,70 @@
 <meta property="og:description" content="Rechtswidrige Inhalte auf FLEXR auch ohne Konto nach Art. 16 DSA melden und eine begründete Entscheidung erhalten.">
 <meta property="og:url" content="https://flexr.social/meldung.html">
 <meta property="og:image" content="https://flexr.social/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FLEXR — Dating für Gym-People in Österreich und Deutschland.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Inhalt melden — FLEXR">
+<meta name="twitter:description" content="Rechtswidrige Inhalte auf FLEXR auch ohne Konto nach Art. 16 DSA melden und eine begründete Entscheidung erhalten.">
+<meta name="twitter:image" content="https://flexr.social/og-image.png">
+<meta name="twitter:image:alt" content="FLEXR — Dating für Gym-People in Österreich und Deutschland.">
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/legal.css?v=6">
+<link rel="stylesheet" href="/legal.css?v=7">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://flexr.social/meldung.html",
+      "url": "https://flexr.social/meldung.html",
+      "name": "Inhalt melden",
+      "description": "Melde rechtswidrige Inhalte auf FLEXR — auch ohne Konto. Meldeverfahren nach Art. 16 DSA mit Aktenzeichen, Empfangsbestätigung und begründeter Entscheidung.",
+      "inLanguage": "de-AT",
+      "isPartOf": {
+        "@id": "https://flexr.social/#website"
+      },
+      "publisher": {
+        "@id": "https://flexr.social/#organization"
+      },
+      "breadcrumb": {
+        "@id": "https://flexr.social/meldung.html#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://flexr.social/meldung.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "FLEXR",
+          "item": "https://flexr.social/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Inhalt melden",
+          "item": "https://flexr.social/meldung.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Zum Inhalt springen</a>
 <div class="wrap">
-  <div class="legal-head">
+  <header class="legal-head">
     <a class="brand" href="/" aria-label="FLEXR Startseite">FLE<span>X</span>R</a>
     <span class="lang-switch" data-active="de" role="group" aria-label="Sprache / Language">
       <a href="/meldung.html" hreflang="de" class="on" aria-current="true" title="Deutsch">DE</a>
       <a href="/en/meldung.html" hreflang="en" title="English">EN</a>
       <span class="knob" aria-hidden="true"></span>
     </span>
-  </div>
+  </header>
 
   <main id="main-content">
   <h1>Inhalt melden</h1>
@@ -158,7 +207,7 @@
     <button type="submit" class="btn" id="m-submit">Meldung absenden</button>
   </form>
 
-  <div class="result" id="m-result" role="status" aria-live="polite">
+  <div class="result" id="m-result" tabindex="-1" role="status" aria-live="polite">
     <div class="box" style="border-color:var(--lime);">
       <h3>Meldung eingegangen</h3>
       <p id="m-result-msg"></p>
@@ -293,7 +342,10 @@
       }
       form.style.display   = 'none';
       result.style.display = 'block';
-      result.scrollIntoView({behavior: 'smooth', block: 'start'});
+      var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      result.scrollIntoView({behavior: ruhig ? 'auto' : 'smooth', block: 'start'});
+      // Der Absendeknopf ist weg - ohne das landet der Tastaturfokus am Seitenanfang.
+      result.focus({preventScroll: true});
     } catch(e){
       fehler('Keine Verbindung zum Server. Schick uns die Meldung stattdessen '
            + 'per E-Mail an flexr.social@proton.me.');
@@ -301,7 +353,7 @@
   });
 })();
 </script>
-<script src="/lang-switch.js?v=2" defer></script>
+<script src="/lang-switch.js?v=3" defer></script>
 <script src="/legal-status.js?v=3" defer></script>
 </body>
 </html>

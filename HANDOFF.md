@@ -2,10 +2,30 @@
 
 Stand: **28.12.2026**
 
-## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 1 (Backend) — NICHT DEPLOYED
+## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 2 (öffentliche Website) — NICHT DEPLOYED
 
-> Geaendert ist bisher nur die MEGA-Arbeitskopie (kein Git). Vor dem Deploy
-> in einen echten Clone uebernehmen. **Keine Migration noetig.**
+> Nur Frontend und Generatoren, kein Neustart noetig. `sw.js` v83, `legal.css`
+> ?v=7, `lang-switch.js` ?v=3, `promo-seal.js` ?v=7.
+
+* **`/en/`**: Vier Staedte standen doppelt. `build-en.py` schloss verschachtelte
+  `<span>` zu frueh; ein Test vergleicht die Seite jetzt mit dem Generator.
+* **`build_seo_pages.py`** hinkte den Seiten hinterher (alte `?v=`, Link
+  "Rücktrittsrecht" statt "Vertrag widerrufen") und schrieb bei jedem Lauf das
+  Tagesdatum als Stand der Gym-Liste. Neu: `GYMS_STAND`, nach `--refresh` von
+  Hand nachziehen.
+* **Sprachumleitung** behaelt Sprungmarke und Parameter.
+* **Formulare** (kuendigen, widerruf, meldung): Fokus auf das Ergebnis, Hinweis
+  auf das Enddatum in der Mail, Auswahlfeld beschriftet, Datumsfeld im Design.
+* **Bedienung**: Tippflaechen 44px, Text mind. 12px, `--warn-text` fuer
+  Fehlertext (AA), `:hover` nur mit Zeiger, Tabellen per Tastatur scrollbar,
+  Kopfzeile als `<header>`.
+* **SEO**: Twitter-Angaben auf allen Seiten, WebPage und BreadcrumbList auf den
+  Rechtsseiten, Beschreibungen unter 160 Zeichen, klarere Titel (AGB, Sicherheit).
+
+## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 1 (Backend) — DEPLOYED 28.12.2026
+
+> Live als `0b3dce3`. **Keine Migration.** GitHub-Push ging nur vom VPS aus
+> (`git format-patch` → `git am`), der lokale Schluessel darf nur lesen.
 > Regressionstests: `backend/tests/test_audit_dezember.py`.
 
 * **Chat-Plaetze** (`premium.open_chats_used`): Matches, die die Liste

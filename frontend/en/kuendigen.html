@@ -19,21 +19,70 @@
 <meta property="og:description" content="Cancel without logging in, with an immediate confirmation of receipt by email.">
 <meta property="og:url" content="https://flexr.social/en/kuendigen.html">
 <meta property="og:image" content="https://flexr.social/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FLEXR — dating for gym people in Austria and Germany.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cancel contracts here — FLEXR">
+<meta name="twitter:description" content="Cancel without logging in, with an immediate confirmation of receipt by email.">
+<meta name="twitter:image" content="https://flexr.social/og-image.png">
+<meta name="twitter:image:alt" content="FLEXR — dating for gym people in Austria and Germany.">
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/legal.css?v=6">
+<link rel="stylesheet" href="/legal.css?v=7">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://flexr.social/en/kuendigen.html",
+      "url": "https://flexr.social/en/kuendigen.html",
+      "name": "Cancel contracts here",
+      "description": "Cancel FLEXR Premium: no login needed, with an immediate confirmation of receipt by email. Your free FLEXR account remains.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://flexr.social/en/#website"
+      },
+      "publisher": {
+        "@id": "https://flexr.social/#organization"
+      },
+      "breadcrumb": {
+        "@id": "https://flexr.social/en/kuendigen.html#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://flexr.social/en/kuendigen.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "FLEXR",
+          "item": "https://flexr.social/en/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Cancel contracts here",
+          "item": "https://flexr.social/en/kuendigen.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div class="wrap">
-  <div class="legal-head">
+  <header class="legal-head">
     <a class="brand" href="/en/" aria-label="FLEXR home">FLE<span>X</span>R</a>
     <span class="lang-switch" data-active="en" role="group" aria-label="Sprache / Language">
       <a href="/kuendigen.html" hreflang="de" title="Deutsch">DE</a>
       <a href="/en/kuendigen.html" hreflang="en" class="on" aria-current="true" title="English">EN</a>
       <span class="knob" aria-hidden="true"></span>
     </span>
-  </div>
+  </header>
 
   <main id="main-content">
   <h1>Cancel contracts here</h1>
@@ -99,7 +148,7 @@
     <input type="text" id="k-contract" name="contract_reference"
            placeholder="e.g. invoice number or another account email">
 
-    <label for="k-end">Effective date</label>
+    <label for="k-end-mode">Effective date</label>
     <select id="k-end-mode" name="end_mode" aria-describedby="k-end-hint">
       <option value="next" selected>At the earliest possible date</option>
       <option value="date">On a specific date</option>
@@ -113,7 +162,7 @@
     <button type="submit" class="btn" id="k-submit" disabled>Cancel now</button>
   </form>
 
-  <div class="result" id="k-result" role="status" aria-live="polite">
+  <div class="result" id="k-result" tabindex="-1" role="status" aria-live="polite">
     <div class="box" style="border-color:var(--lime);">
       <h3>Cancellation received</h3>
       <p id="k-result-msg"></p>
@@ -231,6 +280,11 @@
         var ende = new Date(body.effective_at + 'Z');
         document.getElementById('k-result-end').textContent =
           'Your web subscription ends on ' + ende.toLocaleDateString('en-GB') + ' and will not renew.';
+      } else if(body.confirmation_sent !== false){
+        // Ohne Anmeldung nennt der Server das Datum nur per E-Mail - sonst
+        // verriete das Formular, wer ein Abo hat (seit 28.12.2026).
+        document.getElementById('k-result-end').textContent =
+          'If a web subscription matches your details, the confirmation email states when it ends.';
       }
       if(body.confirmation_sent === false){
         var kasten = result.querySelector('.box');
@@ -239,7 +293,10 @@
       }
       form.style.display   = 'none';
       result.style.display = 'block';
-      result.scrollIntoView({behavior: 'smooth', block: 'start'});
+      var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      result.scrollIntoView({behavior: ruhig ? 'auto' : 'smooth', block: 'start'});
+      // Der Absendeknopf ist weg - ohne das landet der Tastaturfokus am Seitenanfang.
+      result.focus({preventScroll: true});
     } catch(e){
       fehler('No connection to the server. Please send us the cancellation '
            + 'informally by email to flexr.social@proton.me instead.');
@@ -255,10 +312,11 @@
     a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
     a.download = 'FLEXR-cancellation.txt';
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
   });
 })();
 </script>
-<script src="/lang-switch.js?v=2" defer></script>
+<script src="/lang-switch.js?v=3" defer></script>
 <script src="/legal-status.js?v=3" defer></script>
 </body>
 </html>

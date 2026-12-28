@@ -54,10 +54,10 @@
     '.ps-card{position:relative;display:block;text-decoration:none;color:#ede9e2;background:#1c1c1c;' +
       'border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:16px 18px 15px 18px;' +
       'box-shadow:0 18px 36px rgba(0,0,0,.4);transition:transform .3s ease,border-color .2s ease}' +
-    'a.ps-card:hover{border-color:rgba(255,90,31,.55)}' +
+    '@media (hover:hover){a.ps-card:hover{border-color:rgba(255,90,31,.55)}}' +
     'a.ps-card:focus-visible{outline:2px solid #c7ff4a;outline-offset:3px}' +
     '.ps-tilt .ps-card{transform:rotate(-1.5deg)}' +
-    '.ps-tilt a.ps-card:hover{transform:rotate(0) translateY(-2px)}' +
+    '@media (hover:hover){.ps-tilt a.ps-card:hover{transform:rotate(0) translateY(-2px)}}' +
     '.ps-head{display:flex;align-items:center;gap:14px}' +
     '.ps-stamp{flex:0 0 auto;width:104px;height:104px;transform:rotate(-10deg);margin:-4px 0 -4px -4px}' +
     '.ps-tilt .ps-stamp{width:132px;height:132px;margin:-46px 0 -10px -36px}' +
@@ -79,7 +79,7 @@
     '.ps-fine{display:block;font-size:12px;line-height:1.45;color:#a8a49b}' +
     '.ps-cta{display:inline-block;margin-top:10px;font-family:Oswald,sans-serif;font-weight:600;font-size:14px;' +
       'letter-spacing:.08em;text-transform:uppercase;color:#ff5a1f}' +
-    'a.ps-card:hover .ps-cta{color:#ff7a45}';
+    '@media (hover:hover){a.ps-card:hover .ps-cta{color:#ff7a45}}';
 
   /* Stempel als SVG: gewellter Rand (18 Wellen), umlaufende Schrift auf einem
      Kreis, in der Mitte die Monate. Die Schrift dreht sich langsam. */

@@ -192,14 +192,17 @@
 // `daten` im push-Listener). CACHE bleibt deshalb auf v82: An den Shell-
 // Dateien haben sich nur Kommentare geaendert, und ein Hochzaehlen wuerde
 // allen Besuchern ohne Not den Offline-Bestand loeschen.
-const CACHE = 'flexr-shell-v82';
+// v83: legal.css ?v=7 (Tippflaechen 44px, Kontraste, dunkle Formularfelder),
+// lang-switch.js ?v=3 (Sprungmarke bleibt beim Umleiten erhalten),
+// promo-seal.js ?v=7 (:hover nur mit Zeiger).
+const CACHE = 'flexr-shell-v83';
 // Seit dem 15.08.2026 liegt die App unter /app/, an der Wurzel steht die
 // oeffentliche Landingpage. Beide gehoeren in die Shell: die Landingpage,
 // weil sie der Einstieg ist, die App, weil sie offline funktionieren soll.
 const SHELL = ['/', '/index.html', '/en/', '/en/index.html',
                '/app/', '/app/index.html',
-               '/lang-switch.js?v=2', '/i18n.js?v=7', '/app/i18n-app.js?v=54', '/promo-seal.js?v=6',
-               '/manifest.json', '/favicon.ico', '/legal.css?v=6',
+               '/lang-switch.js?v=3', '/i18n.js?v=7', '/app/i18n-app.js?v=54', '/promo-seal.js?v=7',
+               '/manifest.json', '/favicon.ico', '/legal.css?v=7',
                '/fonts/work-sans.woff2?v=1', '/fonts/oswald.woff2?v=1',
                '/icons/icon-192.png?v=4', '/icons/icon-512.png?v=4'];
 const SHELL_PATHS = new Set(SHELL.map((path) => new URL(path, self.location.origin).pathname));

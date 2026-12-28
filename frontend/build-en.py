@@ -88,19 +88,30 @@ def ersetze_auszeichnungen(html: str, texte: dict[str, str]) -> tuple[str, list[
     #    wohlgeformt und die ausgezeichneten Knoten enthalten hoechstens
     #    einfaches Inline-Markup (<b>, <em>, <a>, <s>, <br>) - ein Abgleich
     #    ueber das oeffnende Tag bis zum passenden schliessenden reicht.
-    def ersetze_inhalt(treffer: re.Match) -> str:
-        tag, attribute, schluessel = treffer.group("tag"), treffer.group("attrs"), treffer.group("key")
-        text = hole(schluessel)
-        if text is None:
-            return treffer.group(0)
-        return f"<{tag}{attribute}>{text}</{tag}>"
-
-    muster = re.compile(
-        r"<(?P<tag>[a-z0-9]+)(?P<attrs>[^>]*\bdata-i18n(?:-html)?=\"(?P<key>[A-Za-z0-9._]+)\"[^>]*)>"
-        r"(?P<body>.*?)</(?P=tag)>",
-        re.S,
+    #    Gesucht wird das *zugehoerige* schliessende Tag, nicht das naechste:
+    #    Die Staedteliste ist ein <span> mit <span>-Kindern. Bis zum
+    #    28.12.2026 endete der Abgleich am ersten </span>, und vier Staedte
+    #    standen auf der englischen Seite doppelt.
+    oeffnend = re.compile(
+        r"<(?P<tag>[a-z0-9]+)[^>]*\bdata-i18n(?:-html)?=\"(?P<key>[A-Za-z0-9._]+)\"[^>]*>"
     )
-    html = muster.sub(ersetze_inhalt, html)
+    teile: list[str] = []
+    stelle = 0
+    while treffer := oeffnend.search(html, stelle):
+        tag = treffer.group("tag")
+        tiefe = 1
+        for marke in re.finditer(r"<(/?)%s\b[^>]*>" % tag, html[treffer.end():]):
+            tiefe += -1 if marke.group(1) else 1
+            if tiefe == 0:
+                break
+        else:
+            sys.exit(f"FEHLER: <{tag}> zu {treffer.group('key')} wird nicht geschlossen")
+        ende = treffer.end() + marke.start()
+        text = hole(treffer.group("key"))
+        teile.append(html[stelle:treffer.end()])
+        teile.append(html[treffer.end():ende] if text is None else text)
+        stelle = ende
+    html = "".join(teile) + html[stelle:]
 
     # 2. Attribute (placeholder, aria-label, title, alt, content)
     for daten_attribut, ziel_attribut in ATTRIBUTE.items():

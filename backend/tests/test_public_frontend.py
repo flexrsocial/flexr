@@ -1,5 +1,8 @@
 """Regressionstests fuer indexierbare Seiten und statische Auslieferung."""
 
+import html
+import importlib.util
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -87,7 +90,7 @@ def meta_content(parser: PageParser, *, name=None, prop=None):
 def test_oeffentliche_seiten_haben_vollstaendige_seo_und_semantik():
     for filename, canonical in PUBLIC_PAGES.items():
         parser = parse_page(FRONTEND / filename)
-        html = next(attrs for tag, attrs in parser.tags if tag == "html")
+        wurzel = next(attrs for tag, attrs in parser.tags if tag == "html")
         mains = [attrs for tag, attrs in parser.tags if tag == "main"]
         canonicals = [
             attrs.get("href") for tag, attrs in parser.tags
@@ -99,7 +102,7 @@ def test_oeffentliche_seiten_haben_vollstaendige_seo_und_semantik():
             "berlin", "hamburg", "muenchen", "koeln", "frankfurt")
         erwartete_sprache = ("en" if filename.startswith("en/")
                              else "de-DE" if deutsche_stadt else "de-AT")
-        assert html.get("lang") == erwartete_sprache, filename
+        assert wurzel.get("lang") == erwartete_sprache, filename
         assert len(mains) == 1 and mains[0].get("id") == "main-content", filename
         assert any(link == "#main-content" for link in parser.links), filename
         assert meta_content(parser, name="description"), filename
@@ -107,6 +110,51 @@ def test_oeffentliche_seiten_haben_vollstaendige_seo_und_semantik():
         assert canonicals == [canonical], filename
         assert meta_content(parser, prop="og:url") == canonical, filename
         assert meta_content(parser, prop="og:image") == "https://flexr.social/og-image.png", filename
+
+
+def test_vorschau_und_strukturierte_daten_auf_jeder_oeffentlichen_seite():
+    for filename, canonical in PUBLIC_PAGES.items():
+        quelle = (FRONTEND / filename).read_text(encoding="utf-8")
+        parser = parse_page(FRONTEND / filename)
+        assert meta_content(parser, name="twitter:title"), filename
+        assert meta_content(parser, name="twitter:description"), filename
+        assert meta_content(parser, name="twitter:image"), filename
+        assert 50 <= len(html.unescape(meta_content(parser, name="description"))) <= 160, filename
+        bloecke = re.findall(r'<script type="application/ld\+json">(.*?)</script>', quelle, re.S)
+        assert bloecke, filename
+        for block in bloecke:
+            assert canonical in json.dumps(json.loads(block)), filename
+
+
+def test_englische_startseite_ist_frisch_erzeugt_und_wohlgeformt():
+    """Der Generator schloss verschachtelte <span> zu frueh; vier Staedte
+    standen doppelt auf der Seite (bis 28.12.2026)."""
+    seite = (FRONTEND / "en" / "index.html").read_text(encoding="utf-8")
+    assert len(re.findall(r"<span\b", seite)) == seite.count("</span>")
+    assert seite.count("<span>Villach</span>") == 1
+    assert seite.count("<span>Wels</span>") == 1
+
+    spec = importlib.util.spec_from_file_location("build_en", FRONTEND / "build-en.py")
+    build_en = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build_en)
+    texte = build_en.lies_woerterbuch(build_en.WOERTERBUECHER, "en")
+    neu, fehlend = build_en.ersetze_auszeichnungen(
+        build_en.QUELLE.read_text(encoding="utf-8"), texte)
+    assert not fehlend
+    neu = build_en.hinweis_einfuegen(
+        build_en.rechtslinks_umbiegen(build_en.englische_kopfdaten(neu, texte)))
+    assert neu == seite, "python3 frontend/build-en.py laufen lassen"
+
+
+def test_generator_der_suchseiten_nutzt_die_ausgelieferten_versionen():
+    """Veraltete ?v= im Generator haetten beim naechsten Lauf alle
+    Stadtseiten auf alte Dateien zurueckgestellt."""
+    generator = (REPO / "tools" / "seo" / "build_seo_pages.py").read_text(encoding="utf-8")
+    agb = (FRONTEND / "agb.html").read_text(encoding="utf-8")
+    for datei in ("legal.css", "legal-status.js"):
+        version = re.search(re.escape(datei) + r"\?v=\d+", agb).group(0)
+        assert version in generator, datei
+    assert "data-widerruf-link>Vertrag widerrufen<" in generator
 
 
 def test_statische_bilder_reservieren_ihren_layoutplatz():

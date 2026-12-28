@@ -158,7 +158,9 @@
     // Ausdrueckliche Wahl gilt: liegt sie quer zu dieser Adresse, umleiten.
     // `replace` statt `assign`, damit der Zurueck-Knopf nicht in eine
     // Weiterleitungsschleife laeuft.
-    if(choice !== pageLang) location.replace(URLS[choice]);
+    // Sprungmarke und Kampagnen-Parameter muessen mit, sonst landet ein Link
+    // auf einen bestimmten Absatz am Seitenanfang.
+    if(choice !== pageLang) location.replace(URLS[choice] + location.search + location.hash);
     return;
   }
 

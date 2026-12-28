@@ -19,21 +19,70 @@
 <meta property="og:description" content="Ohne Anmeldung kündigen, mit sofortiger Eingangsbestätigung per E-Mail.">
 <meta property="og:url" content="https://flexr.social/kuendigen.html">
 <meta property="og:image" content="https://flexr.social/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FLEXR — Dating für Gym-People in Österreich und Deutschland.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Verträge hier kündigen — FLEXR">
+<meta name="twitter:description" content="Ohne Anmeldung kündigen, mit sofortiger Eingangsbestätigung per E-Mail.">
+<meta name="twitter:image" content="https://flexr.social/og-image.png">
+<meta name="twitter:image:alt" content="FLEXR — Dating für Gym-People in Österreich und Deutschland.">
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/legal.css?v=6">
+<link rel="stylesheet" href="/legal.css?v=7">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://flexr.social/kuendigen.html",
+      "url": "https://flexr.social/kuendigen.html",
+      "name": "Verträge hier kündigen",
+      "description": "FLEXR Premium kündigen: ohne Anmeldung, mit sofortiger Eingangsbestätigung per E-Mail. Dein kostenloses FLEXR-Konto bleibt bestehen.",
+      "inLanguage": "de-AT",
+      "isPartOf": {
+        "@id": "https://flexr.social/#website"
+      },
+      "publisher": {
+        "@id": "https://flexr.social/#organization"
+      },
+      "breadcrumb": {
+        "@id": "https://flexr.social/kuendigen.html#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://flexr.social/kuendigen.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "FLEXR",
+          "item": "https://flexr.social/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Verträge hier kündigen",
+          "item": "https://flexr.social/kuendigen.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Zum Inhalt springen</a>
 <div class="wrap">
-  <div class="legal-head">
+  <header class="legal-head">
     <a class="brand" href="/" aria-label="FLEXR Startseite">FLE<span>X</span>R</a>
     <span class="lang-switch" data-active="de" role="group" aria-label="Sprache / Language">
       <a href="/kuendigen.html" hreflang="de" class="on" aria-current="true" title="Deutsch">DE</a>
       <a href="/en/kuendigen.html" hreflang="en" title="English">EN</a>
       <span class="knob" aria-hidden="true"></span>
     </span>
-  </div>
+  </header>
 
   <main id="main-content">
   <h1>Verträge hier kündigen</h1>
@@ -94,7 +143,7 @@
     <input type="text" id="k-contract" name="contract_reference"
            placeholder="z. B. Rechnungsnummer oder andere Konto-E-Mail">
 
-    <label for="k-end">Zeitpunkt der Kündigung</label>
+    <label for="k-end-mode">Zeitpunkt der Kündigung</label>
     <select id="k-end-mode" name="end_mode" aria-describedby="k-end-hint">
       <option value="next" selected>Zum nächstmöglichen Zeitpunkt</option>
       <option value="date">Zu einem bestimmten Datum</option>
@@ -108,7 +157,7 @@
     <button type="submit" class="btn" id="k-submit" disabled>Jetzt kündigen</button>
   </form>
 
-  <div class="result" id="k-result" role="status" aria-live="polite">
+  <div class="result" id="k-result" tabindex="-1" role="status" aria-live="polite">
     <div class="box" style="border-color:var(--lime);">
       <h3>Kündigung eingegangen</h3>
       <p id="k-result-msg"></p>
@@ -226,6 +275,11 @@
         var ende = new Date(body.effective_at + 'Z');
         document.getElementById('k-result-end').textContent =
           'Dein Web-Abo endet am ' + ende.toLocaleDateString('de-DE') + ' und verlängert sich nicht mehr.';
+      } else if(body.confirmation_sent !== false){
+        // Ohne Anmeldung nennt der Server das Datum nur per E-Mail - sonst
+        // verriete das Formular, wer ein Abo hat (seit 28.12.2026).
+        document.getElementById('k-result-end').textContent =
+          'Gehört ein Web-Abo zu deinen Angaben, steht das Enddatum in der Bestätigungsmail.';
       }
       if(body.confirmation_sent === false){
         var kasten = result.querySelector('.box');
@@ -234,7 +288,10 @@
       }
       form.style.display   = 'none';
       result.style.display = 'block';
-      result.scrollIntoView({behavior: 'smooth', block: 'start'});
+      var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      result.scrollIntoView({behavior: ruhig ? 'auto' : 'smooth', block: 'start'});
+      // Der Absendeknopf ist weg - ohne das landet der Tastaturfokus am Seitenanfang.
+      result.focus({preventScroll: true});
     } catch(e){
       fehler('Keine Verbindung zum Server. Schick uns die Kündigung stattdessen '
            + 'formlos per E-Mail an flexr.social@proton.me.');
@@ -250,10 +307,11 @@
     a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
     a.download = 'FLEXR-Kuendigung.txt';
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
   });
 })();
 </script>
-<script src="/lang-switch.js?v=2" defer></script>
+<script src="/lang-switch.js?v=3" defer></script>
 <script src="/legal-status.js?v=3" defer></script>
 </body>
 </html>
