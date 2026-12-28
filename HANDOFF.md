@@ -64,6 +64,25 @@ ueberschrieben. Kein Fehlverhalten, nur Redundanz - bereinigt.
 nur Kommentare geaendert, ein Hochzaehlen wuerde allen Besuchern ohne Not den
 Offline-Bestand loeschen.
 
+**Der erste CI-Lauf war rot - und warum das lehrreich ist.** Vorgetestet war
+nur eine *Kopie von `frontend/`*. Im echten Baum nimmt `eslint .` aber auch
+`deploy/ecosystem.config.js` mit, und die ist PM2-Konfiguration: CommonJS
+unter Node, kein Browser-JavaScript. ESLint las sie als ES-Modul mit
+Browser-Globals und meldete `module` als undefiniert. Behoben in `589f31d`,
+diesmal gegen den **vollstaendigen** Repo-Baum geprueft. Merksatz fuer das
+naechste Mal: Ein Lint-Vortest an einem Ausschnitt beweist nichts - `eslint .`
+laeuft ueber das Wurzelverzeichnis.
+
+Gegenprobe, damit der Lauf nicht bloss leer durchlaeuft: absichtlicher Fehler
+in `promo-seal.js` eingebaut -> Exitcode 1, `no-undef` und `no-unused-vars`
+melden wie erwartet; nach dem Zuruecksetzen wieder gruen.
+
+**Endstand:** `589f31d` auf GitHub `main` **und** auf dem VPS. Alle drei
+CI-Jobs gruen (Frontend/ESLint, Android, Backend). Nach dem Deploy geprueft:
+`/api/health` -> `{"status":"ok"}` HTTP 200, Startseite und `/app/` je HTTP
+200, keine Konsolenfehler, Beta-Leiste korrekt weiterhin aus. Es gab nur
+Frontend- und CI-Aenderungen, deshalb **kein** `systemctl restart`.
+
 **Umfang:** 4 Module geprüft (40 HTML-Seiten DE/EN, ~14.300 Zeilen Backend,
 `admin.js`, `app/index.html`). Verifikation: **952 Backend-Tests grün**,
 pyflakes 0 Befunde, Browsertests bei 375/768/1440 px.
@@ -159,6 +178,36 @@ oder TODO in der ganzen Codebase. Die 4.965 `utcnow()`-Warnungen stammen
    verifiziert (App: 19 Screens, i18n geladen, keine Parse-Fehler). Ein
    `npm`-Build am Hauptrechner wäre die letzte fehlende Gegenprobe.
 
+
+## ⚠️ Der VPS ist ein GETEILTER Server (festgestellt 28.12.2026)
+
+**`flexr-vps` hostet nicht nur FLEXR** - und die fremden Dienste laufen unter
+**demselben** User `deploy`, mit dem wir deployen. Festgestellt beim Nachsehen,
+ob ein npm-Cache geloescht werden kann:
+
+| Projekt | Pfad | Dienste |
+|---|---|---|
+| tarifbot | `/tarifbot-app` (Node-Monorepo, `node_modules` 746 MB) | `tarifbot-web`, `tarifbot-worker`, `tarifbot-mail-ingest`, `tarifbot-supplier-runner` |
+| weitere | — | `cryptocards`, `paraphyx`, `vaultonaut` |
+
+Daraus folgt für jede künftige Sitzung:
+
+* **Nie nach Prozess-*Namen* killen.** `pkill`/`kill` mit Namensmuster trifft
+  auf diesem Host fremde Produktion. Nur exakte, vorher verifizierte PIDs.
+* **`rsync --delete` nur mit vollständigen `--exclude`-Flags**, und nie auf
+  einen Pfad außerhalb von `/flexr`.
+* **Alles unter `/home/deploy/` ist geteilt**, nicht FLEXRs Eigentum -
+  einschließlich `~/.npm`, `~/.cache`, `~/.config`.
+* FLEXR braucht auf dem Server **überhaupt kein npm**: nginx liefert
+  `frontend/` statisch aus, der Lint läuft auf GitHub Actions.
+
+**Zum npm-Cache konkret:** `/home/deploy/.npm` ist 1,4 GB groß, aber das ist
+der **Build-Cache von tarifbot** (älteste Einträge 28.11.2026, letzter
+tarifbot-Build 28.12.2026). Vom ESLint-Lauf dieser Sitzung stammen davon
+ganze 15 MB. **Nicht gelöscht**, weil aktiv gebraucht; auf `/` sind ohnehin
+118 GB frei (19 % belegt). Falls doch einmal nötig - er baut sich beim
+nächsten Build selbst wieder auf, kostet also nur Download-Zeit:
+`ssh flexr-vps 'npm cache clean --force'`.
 
 ## ⚠️ Dringend zu prüfen: SSH-Zugang zum VPS hat sich geändert (21.09.2026)
 
