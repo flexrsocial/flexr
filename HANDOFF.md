@@ -10,6 +10,23 @@ Stand: **29.12.2026**
   steht jetzt in AGB 17 d, FAQ (DE/EN), Sperr-Mail, Login-Meldung und Admin-Tool.
 * Die Apps zeigen beim Login nur `detail.message`; der Hinweis steckt deshalb in
   diesem Satz (`moderation._message_for`) - **kein App-Build noetig**.
+* Live als `65737fe`, CI gruen (ESLint, pytest, PostgreSQL, Android).
+
+**Stand nach dem Audit:** Der zweite Durchgang (Bereiche 1-4) samt Empfehlungen
+ist abgeschlossen und live. Das GitHub-Repo bleibt oeffentlich (Entscheidung
+vom 29.12.2026): nie Zugangsdaten, Service-Account-Dateien oder Nutzerdaten
+einchecken.
+
+**Offen (Betreiber):**
+
+* Android 2.7.51 / 164 in die Play Console laden, falls noch nicht geschehen.
+* iOS: Push-Aenderungen vom 21.12. brauchen eine neue Versionsnummer und einen
+  Codemagic-Build.
+* Selfie-Schritt und Foto-Upload in beiden Apps durchspielen (neue Limits und
+  Dateipruefung am Server, nur automatisch getestet).
+* Stripe-Bezahlseite mit einem englischen Konto oeffnen (Sprache).
+* Restore Key auf Android: Ob der Fingerabdruck-Fehler vom 21.12. noch besteht,
+  ist nicht nachgeprueft (siehe Sitzung 21.12.2026).
 
 ## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 4 (Admin-Tool) und offene Empfehlungen — DEPLOYED 29.12.2026
 
