@@ -448,7 +448,9 @@ def test_document_rejected_when_not_an_image(client, monkeypatch):
     monkeypatch.setattr(
         app_storage,
         "inspect_uploaded_image",
-        lambda key: {"ok": False, "size": 40, "detected": None},
+        # Nur der Ausweis ist kaputt - das Selfie davor wird ebenso geprueft.
+        lambda key: ({"ok": True, "size": 10, "detected": "image/jpeg"} if "/verify/" in key
+                     else {"ok": False, "size": 40, "detected": None}),
     )
     deleted: list[str] = []
     monkeypatch.setattr(

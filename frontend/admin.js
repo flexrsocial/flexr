@@ -20,9 +20,12 @@
   function toast(msg){
     const t = document.createElement('div');
     t.className = 'toast';
+    t.setAttribute('role', 'status');
     t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2600);
+    // Laengere Saetze bleiben laenger stehen: "Aufnahmen konnten nicht
+    // geloescht werden" war nach 2,6 Sekunden weg, bevor man es gelesen hatte.
+    setTimeout(() => t.remove(), Math.max(2600, msg.length * 70));
   }
 
   function escapeHtml(s){
@@ -70,12 +73,28 @@
     return text;
   }
 
+  /* Schreibende Anfragen, die gerade laufen. Ein Doppelklick schickte sonst
+     dieselbe Entscheidung zweimal - und der Nutzer bekam zwei Mails. */
+  const laufend = new Set();
   async function api(path, opts = {}){
+    const methode = opts.method || 'GET';
+    if(methode === 'GET') return anfrage(path, opts);
+    const schluessel = methode + ' ' + path;
+    if(laufend.has(schluessel)) throw new Error('Wird schon ausgeführt …');
+    laufend.add(schluessel);
+    try{ return await anfrage(path, opts); }
+    finally{ laufend.delete(schluessel); }
+  }
+
+  const KEIN_NETZ = 'Keine Verbindung zum Server. Bitte versuche es noch einmal.';
+  async function anfrage(path, opts){
     const headers = Object.assign({'Content-Type': 'application/json'}, opts.headers || {});
     // Pflicht-Header fuer schreibende Anfragen per Cookie (CSRF-Schutz) -
     // eine fremde Seite kann ihn ohne CORS-Freigabe nicht setzen.
     headers['X-Flexr-Admin'] = '1';
-    const res = await fetch(API_BASE + path, Object.assign({credentials: 'include'}, opts, {headers}));
+    let res;
+    try{ res = await fetch(API_BASE + path, Object.assign({credentials: 'include'}, opts, {headers})); }
+    catch(e){ throw new Error(KEIN_NETZ, {cause: e}); }
     if(res.status === 401){
       showLogin();
       throw new Error('Sitzung abgelaufen. Bitte erneut einloggen.');
@@ -85,11 +104,26 @@
     if(!res.ok){
       let msg = 'Fehler (' + res.status + ')';
       if(data && data.detail){
-        msg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(', ') : data.detail;
+        msg = fehlertext(data.detail, msg);
       }
       throw new Error(msg);
     }
     return data;
+  }
+
+  function fehlertext(detail, ersatz){
+    if(Array.isArray(detail)) return detail.map(d => d.msg).join(', ');
+    if(detail && typeof detail === 'object') return detail.message || ersatz;
+    return detail || ersatz;
+  }
+
+  /* Nur die juengste Anfrage je Bereich darf zeichnen. Beim schnellen Wechsel
+     von Tab oder Suchbegriff traf sonst die aeltere Antwort zuletzt ein: Unter
+     "Freigegeben" standen dann die ausstehenden Fotos. */
+  const abrufe = {};
+  function neuerAbruf(bereich){
+    const nr = abrufe[bereich] = (abrufe[bereich] || 0) + 1;
+    return () => abrufe[bereich] === nr;
   }
 
   // ---------- Pagination fuer Listen/Warteschlangen ----------
@@ -111,7 +145,13 @@
   const listLimitMax = { users: 200, photos: 200, gyms: 500, notices: 200, reports: 200, flagged: 200, verifications: 200 };
   function appendLoadMore(wrap, key, count, reload){
     if(count < listLimit[key]) return; // weniger als angefragt -> keine weitere Seite
-    if(listLimit[key] >= listLimitMax[key]) return; // Obergrenze erreicht
+    if(listLimit[key] >= listLimitMax[key]){
+      const hinweis = document.createElement('p');
+      hinweis.className = 'list-limit';
+      hinweis.textContent = `Es werden höchstens ${listLimitMax[key]} Einträge gezeigt – es kann weitere geben.`;
+      wrap.appendChild(hinweis);
+      return;
+    }
     const holder = document.createElement('div');
     holder.style.textAlign = 'center';
     holder.style.margin = '14px 0';
@@ -128,13 +168,38 @@
     wrap.appendChild(holder);
   }
 
+  /* Alles, was Nutzerdaten zeigt. Beim Abmelden wird es geleert und nicht nur
+     versteckt: Ausweise, Mailadressen und Chats blieben sonst im Dokument der
+     Anmeldeseite stehen. */
+  const DATENFLAECHEN = ['tasksPanel', 'accessChart', 'countryList', 'statGrid', 'gymsTableWrap',
+    'usersTableWrap', 'photoGridWrap', 'cleanupWarning', 'verificationsWrap', 'noticesTableWrap',
+    'reportsTableWrap', 'flaggedTableWrap', 'totpStatusBox', 'userModalBody', 'bildModalBody'];
   function showLogin(){
+    Object.keys(abrufe).forEach(neuerAbruf);   // laufende Antworten verwerfen
+    schliesseAblehnung(null);
+    closeUserModal();
+    schliesseBild();
+    DATENFLAECHEN.forEach(id => { $(id).innerHTML = ''; });
+    $('rejectPreviewImg').removeAttribute('src');
+    $('rejectPreviewName').textContent = '';
+    $('rejectPreviewMail').textContent = '';
+    $('userSearch').value = '';
+    $('l-password').value = '';
+    $('l-totp').value = '';
+    $('l-totp-wrap').style.display = 'none';
+    document.body.classList.remove('booting');
     $('loginScreen').style.display = 'flex';
     $('appScreen').classList.remove('active');
   }
   function showApp(){
+    document.body.classList.remove('booting');
     $('loginScreen').style.display = 'none';
     $('appScreen').classList.add('active');
+    // Den Bereich laden, der offen war - nach einer abgelaufenen Sitzung ist
+    // das nicht immer das Dashboard. Das Dashboard liefert zugleich die Zahlen
+    // an der Navigation.
+    const offen = document.querySelector('.sidebar nav button.active').dataset.view;
+    if(offen !== 'dashboard') BEREICHE[offen]();
     loadDashboard();
   }
 
@@ -142,7 +207,8 @@
   // Nutzt bewusst fetch() direkt statt api(): Die 401-Antworten hier tragen
   // ein Detail (totp_required/totp_invalid), das die generische 401-Behandlung
   // in api() (showLogin()) verschlucken wuerde.
-  $('btnLogin').addEventListener('click', async () => {
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
     const errEl = $('loginErr');
     errEl.textContent = '';
     const email = $('l-email').value.trim();
@@ -150,6 +216,7 @@
     const totpWrap = $('l-totp-wrap');
     const totpCode = $('l-totp').value.trim();
     if(!email || !password){ errEl.textContent = 'Bitte E-Mail und Passwort eingeben.'; return; }
+    $('btnLogin').disabled = true;
     try{
       const res = await fetch(API_BASE + '/api/admin/auth/login', {
         method: 'POST',
@@ -163,56 +230,81 @@
         if(detail === 'totp_required'){
           totpWrap.style.display = 'block';
           errEl.textContent = 'Bitte den Code aus deiner Authenticator-App eingeben.';
+          $('l-totp').focus();
           return;
         }
         if(detail === 'totp_invalid'){
           totpWrap.style.display = 'block';
           errEl.textContent = 'Code falsch oder abgelaufen. Erneut versuchen.';
+          $('l-totp').focus();
           return;
         }
-        errEl.textContent = detail || 'Login fehlgeschlagen.';
+        errEl.textContent = fehlertext(detail, 'Login fehlgeschlagen.');
         return;
       }
       // Das Token in der Antwort bleibt ungenutzt - der Browser haelt das
       // Cookie, das der Server gesetzt hat.
       $('l-password').value = '';
+      $('l-totp').value = '';
       showApp();
     }catch(err){
-      errEl.textContent = 'Login fehlgeschlagen.';
+      errEl.textContent = KEIN_NETZ;
+    }finally{
+      $('btnLogin').disabled = false;
     }
   });
 
   $('btnLogout').addEventListener('click', async () => {
+    // Das Cookie kann nur der Server loeschen (HttpOnly). Ohne Verbindung
+    // zeigte das Tool trotzdem die Anmeldeseite - nach dem Neuladen war man
+    // wieder drin. Am fremden Rechner muss man das wissen.
     try{
-      await fetch(API_BASE + '/api/admin/auth/logout', {method: 'POST', credentials: 'include'});
-    }catch(e){ /* offline - das Cookie laeuft ohnehin ab */ }
+      const res = await fetch(API_BASE + '/api/admin/auth/logout', {method: 'POST', credentials: 'include'});
+      if(!res.ok) throw new Error();
+    }catch(e){
+      toast('Ausloggen hat nicht geklappt – du bist noch angemeldet. Bitte versuche es noch einmal.');
+      return;
+    }
     showLogin();
   });
 
   // ---------- Nav ----------
+  const BEREICHE = {
+    dashboard: () => loadDashboard(),
+    users: () => loadUsers(),
+    photos: () => loadPhotos(),
+    verifications: () => loadVerifications(),
+    reports: () => loadReports(),
+    gyms: () => loadGyms(),
+    security: () => loadSecurity(),
+  };
   document.querySelectorAll('.sidebar nav button').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.sidebar nav button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('.sidebar nav button').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        if(b === btn) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
       const view = btn.dataset.view;
-      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      $('view-' + view).classList.add('active');
-      if(view === 'dashboard') loadDashboard();
-      if(view === 'users') loadUsers();
-      if(view === 'photos') loadPhotos();
-      if(view === 'verifications') loadVerifications();
-      if(view === 'reports') loadReports();
-      if(view === 'gyms') loadGyms();
-      if(view === 'security') loadSecurity();
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+      BEREICHE[view]();
     });
   });
 
+  /* Tab-Reihen: die Auswahl steht auch fuer Vorleseprogramme am Knopf. */
+  function tabWaehlen(tabs, aktiv){
+    tabs.forEach(b => {
+      b.classList.toggle('active', b === aktiv);
+      b.setAttribute('aria-pressed', b === aktiv ? 'true' : 'false');
+    });
+  }
+
   // ---------- Gyms ----------
   let currentGymStatus = 'pending';
-  document.querySelectorAll('.gym-tab').forEach(btn => {
+  const gymTabs = document.querySelectorAll('.gym-tab');
+  gymTabs.forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.gym-tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      tabWaehlen(gymTabs, btn);
       currentGymStatus = btn.dataset.gymStatus;
       listLimit.gyms = 100;
       loadGyms();
@@ -221,15 +313,17 @@
 
   async function loadGyms(){
     const wrap = $('gymsTableWrap');
+    const aktuell = neuerAbruf('gyms');
     try{
       const gyms = await api('/api/admin/gyms?status=' + currentGymStatus + '&limit=' + listLimit.gyms);
+      if(!aktuell()) return;
       if(gyms.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine Gyms in diesem Status.</div>';
         return;
       }
       wrap.innerHTML = `
-        <table>
-          <thead><tr><th>Name</th><th>Adresse</th><th title="Konten mit diesem Gym im Profil">Nutzer</th><th>Eingereicht</th><th></th></tr></thead>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Adresse</th><th title="Konten mit diesem Gym im Profil">Nutzer</th><th>Eingereicht</th><th>Aktionen</th></tr></thead>
           <tbody>
             ${gyms.map(g => `
               <tr id="gymrow-${g.id}">
@@ -245,7 +339,7 @@
                 </td>
               </tr>`).join('')}
           </tbody>
-        </table>`;
+        </table></div>`;
       const gymById = Object.fromEntries(gyms.map(g => [g.id, g]));
       wrap.querySelectorAll('button[data-approve-gym]').forEach(btn => {
         btn.addEventListener('click', async () => {
@@ -280,6 +374,7 @@
       });
       appendLoadMore(wrap, 'gyms', gyms.length, loadGyms);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
@@ -291,11 +386,11 @@
     row.innerHTML = `
       <td colspan="5">
         <div class="gym-edit">
-          <input class="gym-edit-input" data-f="name" placeholder="Name" value="${escapeHtml(g.name)}">
-          <input class="gym-edit-input" data-f="street" placeholder="Straße" value="${escapeHtml(g.street)}">
-          <input class="gym-edit-input short" data-f="house_number" placeholder="Nr." value="${escapeHtml(g.house_number)}">
-          <input class="gym-edit-input short" data-f="plz" placeholder="PLZ" inputmode="numeric" maxlength="5" value="${escapeHtml(g.plz)}">
-          <input class="gym-edit-input" data-f="city" placeholder="Ort" value="${escapeHtml(g.city)}">
+          <input class="gym-edit-input" data-f="name" aria-label="Name" placeholder="Name" value="${escapeHtml(g.name)}">
+          <input class="gym-edit-input" data-f="street" aria-label="Straße" placeholder="Straße" value="${escapeHtml(g.street)}">
+          <input class="gym-edit-input short" data-f="house_number" aria-label="Hausnummer" placeholder="Nr." value="${escapeHtml(g.house_number)}">
+          <input class="gym-edit-input short" data-f="plz" aria-label="PLZ" placeholder="PLZ" inputmode="numeric" maxlength="5" value="${escapeHtml(g.plz)}">
+          <input class="gym-edit-input" data-f="city" aria-label="Ort" placeholder="Ort" value="${escapeHtml(g.city)}">
           <div class="gym-edit-actions">
             ${canApprove ? `<button class="btn small" data-save-approve>Speichern &amp; Freigeben</button>` : ''}
             <button class="btn small secondary" data-save>Speichern</button>
@@ -344,15 +439,19 @@
 
   function taskChip(count, label, sub, view){
     const has = count > 0;
-    return `<div class="task-chip ${has ? 'has' : 'done'}" ${has ? `data-goto="${view}"` : ''}>
-      <div class="t-count">${has ? count : '✓'}</div>
-      <div><div class="t-lbl">${label}</div><div class="t-sub">${has ? sub : 'nichts offen'}</div></div>
-    </div>`;
+    // Offenes ist ein Knopf (Tastatur), Erledigtes nur eine Angabe.
+    const tag = has ? 'button' : 'div';
+    return `<${tag} class="task-chip ${has ? 'has' : 'done'}" ${has ? `type="button" data-goto="${view}"` : ''}>
+      <span class="t-count">${has ? count : '✓'}</span>
+      <span><span class="t-lbl">${label}</span><span class="t-sub">${has ? sub : 'nichts offen'}</span></span>
+    </${tag}>`;
   }
 
   async function loadDashboard(){
+    const aktuell = neuerAbruf('dashboard');
     try{
       const stats = await api('/api/admin/stats');
+      if(!aktuell()) return;
 
       // Offene Aufgaben
       const tasks = [
@@ -400,18 +499,26 @@
 
       loadAccessStats();
     }catch(err){
+      if(!aktuell()) return;
+      // Beim ersten Laden stand sonst fuer immer "Lädt …" da.
+      const meldung = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+      ['tasksPanel', 'statGrid', 'accessChart', 'countryList'].forEach(id => {
+        if($(id).querySelector('.loading') || !$(id).firstElementChild) $(id).innerHTML = id === 'tasksPanel' ? meldung : '';
+      });
       toast(err.message);
     }
   }
 
   async function loadAccessStats(){
+    const aktuell = neuerAbruf('access');
     try{
       const data = await api('/api/admin/access-stats?days=14');
+      if(!aktuell()) return;
       const max = Math.max(1, ...data.daily.map(d => d.count));
       $('accessChart').innerHTML = data.daily.map(d => {
         const h = Math.round((d.count / max) * 100);
         const label = new Date(d.day).toLocaleDateString('de-AT', {day:'2-digit', month:'2-digit'});
-        return `<div class="access-bar-wrap">
+        return `<div class="access-bar-wrap" role="img" aria-label="${label}: ${d.count} Zugriffe" title="${label}: ${d.count}">
           <div class="access-bar" style="height:${h}%" data-count="${d.count}"></div>
           <div class="access-bar-lbl">${label}</div>
         </div>`;
@@ -423,15 +530,79 @@
         const cmax = Math.max(1, ...data.countries.map(c => c.count));
         $('countryList').innerHTML = data.countries.map(c => `
           <div class="country-row">
-            <span class="c-code" title="${COUNTRY_NAMES[c.country] || c.country}">${c.country}</span>
+            <span class="c-code" title="${escapeHtml(COUNTRY_NAMES[c.country] || c.country)}">${escapeHtml(c.country)}</span>
             <span class="c-bar"><i style="width:${Math.round((c.count/cmax)*100)}%"></i></span>
             <span class="c-count">${c.count}</span>
           </div>`).join('');
       }
     }catch(err){
+      if(!aktuell()) return;
+      $('countryList').innerHTML = '';
       $('accessChart').innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
+
+  // ---------- Fenster ----------
+  /* Fuer alle Fenster dasselbe: Escape schliesst das oberste, Tab bleibt
+     darin, danach steht der Fokus wieder dort, wo er war. Was obenauf liegt,
+     steht zuerst. */
+  const DIALOGE = [
+    ['bildModalBackdrop', () => schliesseBild()],
+    ['rejectModalBackdrop', () => schliesseAblehnung(null)],
+    ['userModalBackdrop', () => closeUserModal()],
+  ];
+  const dialogFokus = {};
+  function dialogOeffnen(id, ziel){
+    dialogFokus[id] = document.activeElement;
+    $(id).classList.add('open');
+    if(ziel) ziel.focus();
+  }
+  function dialogSchliessen(id){
+    if(!$(id).classList.contains('open')) return;
+    $(id).classList.remove('open');
+    const el = dialogFokus[id];
+    if(el && el.isConnected) el.focus({preventScroll: true});
+  }
+  document.addEventListener('keydown', (e) => {
+    if(e.key !== 'Escape' && e.key !== 'Tab') return;
+    const dialog = DIALOGE.find(([id]) => $(id).classList.contains('open'));
+    if(!dialog) return;
+    if(e.key === 'Escape'){ e.preventDefault(); dialog[1](); return; }
+    const huelle = $(dialog[0]);
+    const ziele = [...huelle.querySelectorAll('a[href], button, input, select, textarea')]
+      .filter(el => !el.disabled && el.getClientRects().length);
+    if(!ziele.length) return;
+    const erstes = ziele[0], letztes = ziele[ziele.length - 1];
+    if(!huelle.contains(document.activeElement)
+      || document.activeElement === (e.shiftKey ? erstes : letztes)){
+      e.preventDefault();
+      (e.shiftKey ? letztes : erstes).focus();
+    }
+  });
+
+  /* Pruefbilder gross ansehen. Vorher oeffnete der Ausweis seine Signed URL in
+     einem neuen Tab - nach einer Minute war sie abgelaufen, und statt des
+     Ausweises kam eine Fehlermeldung des Speichers. Das schon geladene Bild
+     bleibt dagegen verfuegbar, solange die Seite offen ist. */
+  function zeigeBild(img, titel){
+    if(!img.naturalWidth){
+      toast('Das Bild ist nicht mehr abrufbar. Lade den Bereich neu.');
+      return;
+    }
+    const gross = img.cloneNode();
+    gross.removeAttribute('loading');
+    $('bildModalTitle').textContent = titel;
+    $('bildModalBody').replaceChildren(gross);
+    dialogOeffnen('bildModalBackdrop', $('bildModalClose'));
+  }
+  function schliesseBild(){
+    dialogSchliessen('bildModalBackdrop');
+    $('bildModalBody').innerHTML = '';
+  }
+  $('bildModalClose').addEventListener('click', schliesseBild);
+  $('bildModalBackdrop').addEventListener('click', (e) => {
+    if(e.target === $('bildModalBackdrop') || e.target === $('bildModalBody')) schliesseBild();
+  });
 
   // ---------- Users ----------
   let userSearchTimeout = null;
@@ -451,6 +622,7 @@
 
   async function loadUsers(){
     const wrap = $('usersTableWrap');
+    const aktuell = neuerAbruf('users');
     const params = new URLSearchParams();
     const q = $('userSearch').value.trim();
     if(q) params.set('q', q);
@@ -462,12 +634,13 @@
     params.set('limit', listLimit.users);
     try{
       const users = await api('/api/admin/users?' + params.toString());
+      if(!aktuell()) return;
       if(users.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine Nutzer gefunden.</div>';
         return;
       }
       wrap.innerHTML = `
-        <table>
+        <div class="table-wrap"><table class="clickable">
           <thead><tr>
             <th>Name</th><th>E-Mail</th><th>Alter</th><th>Stadt</th><th>Fotos</th>
             <th>Status</th><th>Registriert</th>
@@ -475,7 +648,7 @@
           <tbody>
             ${users.map(u => `
               <tr data-user-id="${u.id}">
-                <td>${escapeHtml(u.name)}${u.is_verified ? ' <span class="pill ok" title="Foto-verifiziert">✓</span>' : ''}</td>
+                <td><button type="button" class="row-link">${escapeHtml(u.name)}</button>${u.is_verified ? ' <span class="pill ok" title="Foto-verifiziert">✓</span>' : ''}</td>
                 <td class="mono">${escapeHtml(u.email)}</td>
                 <td>${u.age}</td>
                 <td>${escapeHtml(u.city)}</td>
@@ -494,27 +667,35 @@
               </tr>
             `).join('')}
           </tbody>
-        </table>
+        </table></div>
       `;
       wrap.querySelectorAll('tbody tr').forEach(tr => {
         tr.addEventListener('click', () => openUserModal(tr.dataset.userId));
       });
       appendLoadMore(wrap, 'users', users.length, loadUsers);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
 
   async function openUserModal(userId){
-    $('userModalBackdrop').classList.add('open');
+    // Zwei Nutzer kurz hintereinander angeklickt: Die spaete Antwort zum
+    // ersten legte sich ueber den zweiten - samt Knopf "Sperren".
+    const aktuell = neuerAbruf('userModal');
+    if(!$('userModalBackdrop').classList.contains('open')) dialogOeffnen('userModalBackdrop', $('userModalClose'));
     $('userModalBody').innerHTML = '<div class="loading">Lädt …</div>';
     try{
       const u = await api('/api/admin/users/' + userId);
+      if(!aktuell()) return;
       renderUserModal(u);
     }catch(err){
+      if(!aktuell()) return;
       $('userModalBody').innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
+
+  const PHOTO_STATUS = {pending: 'wartet auf Freigabe', approved: 'freigegeben', rejected: 'abgelehnt'};
 
   function renderUserModal(u){
     // Selbstgelöschte Konten zuerst: solange die Karenzzeit läuft, ist das
@@ -538,12 +719,12 @@
                 : '<span class="pill muted">Gratis</span>')))));
 
     $('userModalBody').innerHTML = `
-      <h3>${escapeHtml(u.name)}, ${u.age}</h3>
+      <h2 id="userModalTitle">${escapeHtml(u.name)}, ${u.age}</h2>
       <div class="modal-sub">${escapeHtml(u.email)} · ${escapeHtml(u.city)} ${statusBadge}</div>
       ${u.photos.length ? `<div class="photo-strip">${u.photos.map(p => p.status === 'rejected'
         // Abgelehnt: Datei ist geloescht - ein Etikett statt eines kaputten Bildes.
         ? `<span class="photo-rejected" title="abgelehnt">abgelehnt</span>`
-        : `<img src="${escapeHtml(p.url)}" title="${p.status}" style="${p.status !== 'approved' ? 'opacity:.5' : ''}">`).join('')}</div>` : '<p class="modal-sub">Keine Fotos hochgeladen.</p>'}
+        : `<img src="${escapeHtml(p.url)}" alt="Profilfoto von ${escapeHtml(u.name)}" title="${PHOTO_STATUS[p.status] || escapeHtml(p.status)}" style="${p.status !== 'approved' ? 'opacity:.5' : ''}">`).join('')}</div>` : '<p class="modal-sub">Keine Fotos hochgeladen.</p>'}
       <div class="detail-row"><span class="k">Geschlecht / Interesse</span><span>${escapeHtml(u.gender)} · sucht ${escapeHtml(u.interest)}</span></div>
       <div class="detail-row"><span class="k">Adresse</span><span>${escapeHtml(u.plz)} ${escapeHtml(u.city)}</span></div>
       <div class="detail-row"><span class="k">Gym</span><span>${escapeHtml(u.gym)}</span></div>
@@ -594,7 +775,7 @@
           : '—'
       }</span></div>
       <div class="modal-actions tight">
-        ${u.is_banned ? '' : `<select id="muteDur">
+        ${u.is_banned ? '' : `<select id="muteDur" aria-label="Dauer der Chat-Sperre">
           <option value="h1">1 Stunde</option>
           <option value="h5">5 Stunden</option>
           <option value="h12">12 Stunden</option>
@@ -615,6 +796,13 @@
       </div>
     `;
 
+    // Nur neu laden, wenn das Fenster noch diesen Nutzer zeigt - sonst ginge
+    // es nach dem Schliessen von selbst wieder auf.
+    const fensterNr = abrufe.userModal;
+    const nochOffen = () => abrufe.userModal === fensterNr && $('userModalBackdrop').classList.contains('open');
+    const nachladen = () => { if(nochOffen()) openUserModal(u.id); };
+    const fertig = () => { if(nochOffen()) closeUserModal(); loadUsers(); loadDashboard(); };
+
     $('btnMute')?.addEventListener('click', async () => {
       const val = $('muteDur').value;               // z. B. "h5" oder "d7"
       const n = parseInt(val.slice(1), 10);
@@ -628,7 +816,7 @@
       try{
         await api(`/api/admin/users/${u.id}/mute`, {method: 'POST', body: JSON.stringify(body)});
         toast(`Chat für ${label} gesperrt.`);
-        openUserModal(u.id);
+        nachladen();
       }catch(err){ toast(err.message); }
     });
     // Bestandskonto gezielt in die neue Alters-/Identitätsprüfung holen. Das
@@ -642,7 +830,7 @@
         try{
           await api(`/api/admin/users/${u.id}/require-verification`, {method: 'POST'});
           toast('Prüfung nachgefordert.');
-          openUserModal(u.id);
+          nachladen();
         }catch(err){ toast(err.message); }
       });
     }
@@ -652,14 +840,14 @@
         try{
           await api(`/api/admin/users/${u.id}/unmute`, {method: 'POST'});
           toast('Chat-Sperre aufgehoben.');
-          openUserModal(u.id);
+          nachladen();
         }catch(err){ toast(err.message); }
       });
     }
 
     if(u.is_banned){
       $('btnUnban').addEventListener('click', async () => {
-        try{ await api(`/api/admin/users/${u.id}/unban`, {method: 'POST'}); toast('Nutzer entsperrt.'); closeUserModal(); loadUsers(); loadDashboard(); }
+        try{ await api(`/api/admin/users/${u.id}/unban`, {method: 'POST'}); toast('Nutzer entsperrt.'); fertig(); }
         catch(err){ toast(err.message); }
       });
     } else {
@@ -670,20 +858,21 @@
           const antwort = await api(`/api/admin/users/${u.id}/ban`, {method: 'POST', body: JSON.stringify({reason})});
           toast(antwort.subscription_ending === true ? 'Nutzer gesperrt. Das Web-Abo endet mit der bezahlten Periode.'
             : antwort.subscription_ending === false ? 'Nutzer gesperrt. Stripe war nicht erreichbar – das Abo wird automatisch nachträglich beendet.'
-            : 'Nutzer gesperrt.'); closeUserModal(); loadUsers(); loadDashboard();
+            : 'Nutzer gesperrt.'); fertig();
         }
         catch(err){ toast(err.message); }
       });
     }
     $('btnDeleteUser').addEventListener('click', async () => {
       if(!confirm(`${u.name} (${u.email}) wirklich endgültig löschen? Das kann nicht rückgängig gemacht werden.`)) return;
-      try{ await api(`/api/admin/users/${u.id}`, {method: 'DELETE'}); toast('Nutzer gelöscht.'); closeUserModal(); loadUsers(); loadDashboard(); }
+      try{ await api(`/api/admin/users/${u.id}`, {method: 'DELETE'}); toast('Nutzer gelöscht.'); fertig(); }
       catch(err){ toast(err.message); }
     });
   }
 
   function closeUserModal(){
-    $('userModalBackdrop').classList.remove('open');
+    neuerAbruf('userModal');
+    dialogSchliessen('userModalBackdrop');
   }
   $('userModalClose').addEventListener('click', closeUserModal);
   $('userModalBackdrop').addEventListener('click', (e) => {
@@ -699,8 +888,7 @@
   const photoTabs = document.querySelectorAll('.tab-btn[data-status]');
   photoTabs.forEach(btn => {
     btn.addEventListener('click', () => {
-      photoTabs.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      tabWaehlen(photoTabs, btn);
       currentPhotoStatus = btn.dataset.status;
       listLimit.photos = PAGE_SIZE;
       loadPhotos();
@@ -767,13 +955,13 @@
       $('rejectNote').value = '';
       $('rejectNoteWrap').style.display = 'none';
       $('rejectErr').textContent = '';
-      $('rejectModalBackdrop').classList.add('open');
+      dialogOeffnen('rejectModalBackdrop', $('rejectReasons').querySelector('input'));
       rejectAufloesen = resolve;
     });
   }
 
   function schliesseAblehnung(ergebnis){
-    $('rejectModalBackdrop').classList.remove('open');
+    dialogSchliessen('rejectModalBackdrop');
     const aufloesen = rejectAufloesen;
     rejectAufloesen = null;
     if(aufloesen) aufloesen(ergebnis);
@@ -803,15 +991,13 @@
   $('rejectModalBackdrop').addEventListener('click', (e) => {
     if(e.target === $('rejectModalBackdrop')) schliesseAblehnung(null);
   });
-  document.addEventListener('keydown', (e) => {
-    if(e.key === 'Escape' && $('rejectModalBackdrop').classList.contains('open')) schliesseAblehnung(null);
-  });
-
   async function loadPhotos(){
     const wrap = $('photoGridWrap');
+    const aktuell = neuerAbruf('photos');
     wrap.innerHTML = '<div class="loading">Lädt …</div>';
     try{
       const photos = await api('/api/admin/photos?status=' + currentPhotoStatus + '&limit=' + listLimit.photos);
+      if(!aktuell()) return;
       if(photos.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine Fotos in diesem Status.</div>';
         return;
@@ -826,7 +1012,7 @@
         <div class="photo-mod-card" data-photo-id="${p.id}">
           ${p.status === 'rejected'
             ? `<div class="photo-gone" title="Die Bilddatei wurde bei der Ablehnung gelöscht.">abgelehnt · Datei gelöscht</div>`
-            : `<img src="${escapeHtml(p.url)}" loading="lazy">`}
+            : `<img src="${escapeHtml(p.url)}" alt="Profilfoto von ${escapeHtml(p.user_name)}" loading="lazy">`}
           <div class="meta">
             <div class="nm">${escapeHtml(p.user_name)}</div>
             <div class="mono">${escapeHtml(p.user_email)}</div>
@@ -846,7 +1032,7 @@
           deleteAllBtn.disabled = true;
           try{
             const r = await api('/api/admin/photos/rejected', {method: 'DELETE'});
-            toast(`${r.deleted} abgelehnte Foto${r.deleted === 1 ? '' : 's'} gelöscht.`);
+            toast(`${r.deleted === 1 ? '1 abgelehntes Foto' : r.deleted + ' abgelehnte Fotos'} gelöscht.`);
             loadPhotos();
             loadDashboard();
           }catch(err){
@@ -886,6 +1072,7 @@
       });
       appendLoadMore(wrap, 'photos', photos.length, loadPhotos);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
@@ -933,10 +1120,12 @@
 
   async function loadVerifications(){
     const wrap = $('verificationsWrap');
+    const aktuell = neuerAbruf('verifications');
     wrap.innerHTML = '<div class="loading">Lädt …</div>';
     renderCleanupWarning();
     try{
       const reqs = await api('/api/admin/verifications?limit=' + listLimit.verifications);
+      if(!aktuell()) return;
       if(reqs.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine offenen Verifizierungen.</div>';
         return;
@@ -945,6 +1134,7 @@
       wrap.querySelectorAll('.verify-review-card').forEach(wireVerificationCard);
       appendLoadMore(wrap, 'verifications', reqs.length, loadVerifications);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
@@ -1001,7 +1191,7 @@
               ${r.selfie_urls.length
                 ? r.selfie_urls.map(s => `
                   <figure>
-                    <img src="${escapeHtml(s.url)}">
+                    <button type="button" class="bild-gross" data-titel="Selfie von ${escapeHtml(r.user_name)}"><img src="${escapeHtml(s.url)}" alt="Selfie von ${escapeHtml(r.user_name)}"></button>
                     <figcaption>${escapeHtml(s.prompt)}</figcaption>
                   </figure>`).join('')
                 : '<div class="verify-doc-missing">Keine Selfies vorhanden.</div>'}
@@ -1014,7 +1204,7 @@
               : ''}
             <div class="verify-imgs">
               ${profilFotos.length
-                ? profilFotos.map(p => `<figure><img src="${escapeHtml(p.url)}" loading="lazy">${p.status === 'pending'
+                ? profilFotos.map(p => `<figure><button type="button" class="bild-gross" data-titel="Profilfoto von ${escapeHtml(r.user_name)}"><img src="${escapeHtml(p.url)}" alt="Profilfoto von ${escapeHtml(r.user_name)}" loading="lazy"></button>${p.status === 'pending'
                     ? '<figcaption class="foto-offen">noch nicht freigegeben</figcaption>' : ''}</figure>`).join('')
                 : '<div class="mono">Keine Profilfotos</div>'}
             </div>
@@ -1028,10 +1218,8 @@
           ${r.document_urls.length
             ? `<div class="verify-doc-imgs">${r.document_urls.map(d => `
                 <figure>
-                  <a href="${escapeHtml(d.url)}" target="_blank" rel="noopener">
-                    <img src="${escapeHtml(d.url)}">
-                  </a>
-                  <figcaption>${escapeHtml(SIDE_LABELS[d.side] || d.side)} — zum Vergrößern anklicken</figcaption>
+                  <button type="button" class="bild-gross" data-titel="Ausweis ${escapeHtml(SIDE_LABELS[d.side] || d.side)}"><img src="${escapeHtml(d.url)}" alt="Ausweis ${escapeHtml(SIDE_LABELS[d.side] || d.side)}"></button>
+                  <figcaption>${escapeHtml(SIDE_LABELS[d.side] || d.side)} – zum Vergrößern anklicken</figcaption>
                 </figure>`).join('')}</div>`
             : `<div class="verify-doc-missing">Keine Ausweisaufnahme vorhanden — dieser
                 Vorgang stammt aus der Zeit vor der Ausweisprüfung. Über
@@ -1058,9 +1246,9 @@
         ${offeneFotos ? `
         <label class="verify-photo-approve">
           <input type="checkbox" data-approve-photos checked>
-          <span>Die ${offeneFotos} noch nicht freigegebene${offeneFotos === 1 ? '' : 'n'} Profilfoto${offeneFotos === 1 ? '' : 's'} mit freigeben.
-            Ohne Haken bleiben sie in der Fotowarteschlange, und das Konto erscheint
-            bis zu ihrer Freigabe in keiner Suche.</span>
+          <span>${offeneFotos === 1 ? 'Das noch nicht freigegebene Profilfoto' : `Die ${offeneFotos} noch nicht freigegebenen Profilfotos`} mit freigeben.
+            Ohne Haken ${offeneFotos === 1 ? 'bleibt es' : 'bleiben sie'} in der Fotowarteschlange, und das Konto
+            erscheint bis zur Freigabe in keiner Suche.</span>
         </label>` : ''}
 
         <div class="actions">
@@ -1080,12 +1268,21 @@
       approveBtn.disabled = !checks.every(c => c.checked);
     }
     checks.forEach(c => c.addEventListener('change', refreshApproveState));
+    card.querySelectorAll('.bild-gross').forEach(knopf => {
+      const img = knopf.querySelector('img');
+      knopf.addEventListener('click', () => zeigeBild(img, knopf.dataset.titel));
+    });
 
-    card.querySelectorAll('button[data-action]').forEach(btn => {
+    const aktionen = [...card.querySelectorAll('button[data-action]')];
+    aktionen.forEach(btn => {
       btn.addEventListener('click', async () => {
         const action = btn.dataset.action;
         const reasonCode = card.querySelector('select[data-reason]').value;
         const redoSelfie = card.querySelector('input[data-redo-selfie]').checked;
+        if(action === 'reject' && !confirm('Verifizierung endgültig ablehnen? Das Konto bleibt gesperrt und kann die Prüfung nicht selbst neu starten.')) return;
+        // Ein Vorgang, eine Entscheidung: Solange sie laeuft, sind alle drei
+        // Knoepfe aus - "Freigeben" und gleich danach "Ablehnen" ging durch.
+        aktionen.forEach(b => { b.disabled = true; });
         try{
           let result;
           if(action === 'approve'){
@@ -1102,7 +1299,6 @@
               body: JSON.stringify({reason_code: reasonCode, redo_selfie: redoSelfie}),
             });
           } else {
-            if(!confirm('Verifizierung endgültig ablehnen? Das Konto bleibt gesperrt und kann die Prüfung nicht selbst neu starten.')) return;
             result = await api(`/api/admin/verifications/${reqId}/reject`, {
               method: 'POST', body: JSON.stringify({reason_code: reasonCode}),
             });
@@ -1118,7 +1314,11 @@
             : geloescht);
           loadVerifications();
           loadDashboard();
-        }catch(err){ toast(err.message); }
+        }catch(err){
+          toast(err.message);
+          aktionen.forEach(b => { b.disabled = false; });
+          refreshApproveState();
+        }
       });
     });
   }
@@ -1143,15 +1343,17 @@
     loadNotices();
     loadFlaggedMessages();
     const wrap = $('reportsTableWrap');
+    const aktuell = neuerAbruf('reports');
     try{
       const reports = await api('/api/admin/reports?limit=' + listLimit.reports);
+      if(!aktuell()) return;
       if(reports.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine Meldungen.</div>';
         return;
       }
       wrap.innerHTML = `
-        <table>
-          <thead><tr><th>Aktenzeichen</th><th>Gemeldet von</th><th>Gemeldete Person</th><th>Grund</th><th>Datum</th><th></th></tr></thead>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Aktenzeichen</th><th>Gemeldet von</th><th>Gemeldete Person</th><th>Grund</th><th>Datum</th><th>Aktionen</th></tr></thead>
           <tbody>
             ${reports.map(r => `
               <tr>
@@ -1168,7 +1370,7 @@
               </tr>
             `).join('')}
           </tbody>
-        </table>
+        </table></div>
       `;
       wrap.querySelectorAll('button[data-view-user]').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -1201,6 +1403,7 @@
       });
       appendLoadMore(wrap, 'reports', reports.length, loadReports);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
@@ -1216,15 +1419,17 @@
 
   async function loadNotices(){
     const wrap = $('noticesTableWrap');
+    const aktuell = neuerAbruf('notices');
     try{
       const notices = await api('/api/admin/notices?limit=' + listLimit.notices);
+      if(!aktuell()) return;
       if(notices.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine förmlichen Meldungen.</div>';
         return;
       }
       wrap.innerHTML = `
         <div class="table-wrap"><table>
-          <thead><tr><th>Aktenzeichen</th><th>Kategorie</th><th>Fundstelle</th><th>Begründung</th><th>Melder</th><th>Datum</th><th></th></tr></thead>
+          <thead><tr><th>Aktenzeichen</th><th>Kategorie</th><th>Fundstelle</th><th>Begründung</th><th>Melder</th><th>Datum</th><th>Aktionen</th></tr></thead>
           <tbody>${notices.map(n => `
             <tr>
               <td class="mono">${escapeHtml(n.reference)}</td>
@@ -1272,14 +1477,17 @@
       });
       appendLoadMore(wrap, 'notices', notices.length, loadNotices);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
 
   async function loadFlaggedMessages(){
     const wrap = $('flaggedTableWrap');
+    const aktuell = neuerAbruf('flagged');
     try{
       const msgs = await api('/api/admin/flagged-messages?limit=' + listLimit.flagged);
+      if(!aktuell()) return;
       if(msgs.length === 0){
         wrap.innerHTML = '<div class="empty-state">Keine auffälligen Nachrichten.</div>';
         return;
@@ -1287,7 +1495,7 @@
       wrap.innerHTML = `
         <div class="table-wrap">
         <table>
-          <thead><tr><th>Absender</th><th>Original</th><th>Empfänger sah</th><th>Grund</th><th>Status</th><th>Datum</th><th></th></tr></thead>
+          <thead><tr><th>Absender</th><th>Original</th><th>Empfänger sah</th><th>Grund</th><th>Status</th><th>Datum</th><th>Aktionen</th></tr></thead>
           <tbody>
             ${msgs.map(m => `
               <tr>
@@ -1334,6 +1542,7 @@
       });
       appendLoadMore(wrap, 'flagged', msgs.length, loadFlaggedMessages);
     }catch(err){
+      if(!aktuell()) return;
       wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
@@ -1341,8 +1550,10 @@
   // ---------- Security / 2FA ----------
   async function loadSecurity(){
     const box = $('totpStatusBox');
+    const aktuell = neuerAbruf('security');
     try{
       const status = await api('/api/admin/auth/totp/status');
+      if(!aktuell()) return;
       if(status.totp_enabled){
         box.innerHTML = `
           <div class="dash-card-title">Zwei-Faktor-Authentifizierung</div>
@@ -1372,14 +1583,17 @@
         $('btnTotpSetup').addEventListener('click', startTotpSetup);
       }
     }catch(err){
+      if(!aktuell()) return;
       box.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }
 
   async function startTotpSetup(){
     const box = $('totpStatusBox');
+    const aktuell = neuerAbruf('security');
     try{
       const setup = await api('/api/admin/auth/totp/setup', {method: 'POST'});
+      if(!aktuell()) return;
       box.innerHTML = `
         <div class="dash-card-title">2FA einrichten</div>
         <p class="hint">QR-Code mit Google Authenticator, Authy o.ä. scannen, dann den angezeigten
@@ -1404,6 +1618,7 @@
         }catch(err){ errEl.textContent = err.message; }
       });
     }catch(err){
+      if(!aktuell()) return;
       box.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
     }
   }

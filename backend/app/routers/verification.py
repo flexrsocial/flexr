@@ -227,6 +227,23 @@ def presign_selfie(
     return PresignPhotoResponse(**result)
 
 
+def _aufnahme_pruefen(object_key: str, request_id: str) -> None:
+    """Größe und Dateianfang des hochgeladenen Objekts, sonst 400."""
+    try:
+        result = storage.inspect_uploaded_image(object_key)
+    except Exception:
+        # Ohne Objektinhalte im Log - der Schlüssel selbst ist eine Zufalls-ID.
+        logger.warning("Prüfaufnahme nicht lesbar (Vorgang %s)", request_id)
+        raise HTTPException(400, "Die Aufnahme konnte nicht gelesen werden. Bitte erneut hochladen.")
+    if not result["ok"]:
+        storage.delete_objects_verified([object_key])
+        raise HTTPException(
+            400,
+            "Die Aufnahme ist kein gültiges Bild oder zu groß. "
+            "Bitte als JPEG oder PNG erneut hochladen.",
+        )
+
+
 @router.post("/submit", response_model=VerificationStatusOut)
 @limiter.limit("10/minute")
 def submit_verification(
@@ -248,6 +265,13 @@ def submit_verification(
     for s in payload.selfies:
         if not storage.is_own_selfie_key(s.object_key, current_user.id):
             raise HTTPException(400, "Ungültiger object_key.")
+
+    # Liegt die Aufnahme wirklich im Storage? Der Upload laeuft am Backend
+    # vorbei. Bis zum 28.12.2026 zaehlte hier nur der Schluessel - brach der
+    # Upload ab, kam der Vorgang ohne Selfie beim Pruefer an, und der Nutzer
+    # erfuhr es erst Tage spaeter.
+    for s in payload.selfies:
+        _aufnahme_pruefen(s.object_key, active.id)
 
     active.selfies = json.dumps(
         [{"prompt": s.prompt, "object_key": s.object_key} for s in payload.selfies],
@@ -333,19 +357,7 @@ def submit_document(
     # Serverseitige Datei-Prüfung am tatsächlich hochgeladenen Objekt: Größe und
     # echte Magic Bytes. Der vom Client behauptete Content-Type zählt nicht.
     for _side, key in keys:
-        try:
-            result = storage.inspect_uploaded_image(key)
-        except Exception:
-            # Ohne Objektinhalte im Log - der Schlüssel selbst ist eine Zufalls-ID.
-            logger.warning("Ausweisaufnahme nicht prüfbar (Vorgang %s)", active.id)
-            raise HTTPException(400, "Die Aufnahme konnte nicht gelesen werden. Bitte erneut hochladen.")
-        if not result["ok"]:
-            storage.delete_objects_verified([key])
-            raise HTTPException(
-                400,
-                "Die Aufnahme ist kein gültiges Bild oder zu groß. "
-                "Bitte als JPEG oder PNG erneut hochladen.",
-            )
+        _aufnahme_pruefen(key, active.id)
 
     # Ein früherer Upload desselben Vorgangs (Neu-Upload nach Aufforderung)
     # wird ersetzt - die alten Dateien müssen weg.

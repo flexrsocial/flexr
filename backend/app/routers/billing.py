@@ -170,7 +170,8 @@ def create_checkout(
     # Der Nutzer hat gerade zwei rechtlich erhebliche Erklaerungen abgegeben
     # und soll erfahren, dass es an uns liegt und er es erneut versuchen kann.
     try:
-        url = create_checkout_session(current_user.email, current_user.id)
+        url = create_checkout_session(
+            current_user.email, current_user.id, current_user.language)
     except Exception:  # noqa: BLE001 - jede Stoerung soll dieselbe Antwort geben
         logger.exception("Stripe-Checkout fehlgeschlagen (user=%s)", current_user.id)
         raise HTTPException(
@@ -200,7 +201,8 @@ def create_portal(current_user: User = Depends(get_current_user)):
     if not current_user.stripe_customer_id:
         raise HTTPException(400, "Noch kein Abo abgeschlossen.")
     try:
-        url = create_portal_session(current_user.stripe_customer_id)
+        url = create_portal_session(
+            current_user.stripe_customer_id, current_user.language)
     except Exception:  # noqa: BLE001 - siehe create_checkout()
         logger.exception("Stripe-Portal fehlgeschlagen (user=%s)", current_user.id)
         raise HTTPException(

@@ -2,6 +2,26 @@
 
 Stand: **28.12.2026**
 
+## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 4 (Admin-Tool) und offene Empfehlungen — DEPLOYED 29.12.2026
+
+> `sw.js` v85, `admin.js` ?v=13. **Keine Migration**, aber Neustart von
+> `flexr-api` noetig. Tests: `test_admin_tool_audit.py`,
+> `test_empfehlungen_dezember.py`.
+
+* **Admin-Tool**: Ausloggen leert alle Nutzerdaten und meldet, wenn es nicht
+  geklappt hat. Ueberholte Antworten werden verworfen (falscher Nutzer im
+  Fenster, falscher Tab), Doppelklicks senden nur einmal. Pruefbilder oeffnen
+  gross im Fenster statt ueber die abgelaufene Signed URL. Am Handy benutzbar.
+  Neue Bereiche mit Nutzerdaten in `DATENFLAECHEN` eintragen.
+* **Zurueck-Taste in der Web-App**: genau ein eigener Verlaufseintrag, solange
+  es etwas zum Zurueckgehen gibt. Neue Bildschirme in `RUECKWEG` eintragen.
+* **Foto-Limits** je Konto (`rate_limit.konto_schluessel`), nicht je IP.
+* **Selfie einreichen** prueft wie beim Ausweis die Datei im Storage.
+* **Stripe-Seiten** in der Sprache des Kontos (DE/EN).
+* **PostgreSQL in der CI**: `TEST_DATABASE_URL` setzt die Suite auf PostgreSQL
+  um (Datenbankname muss "test" enthalten, sie wird geleert). Lokal bleibt
+  SQLite der Normalfall.
+
 ## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 3 (Web-App) und Abo-Ende bei Kontosperre — DEPLOYED 28.12.2026
 
 > `sw.js` v84, `i18n-app.js` ?v=55, `admin.js` ?v=12. **Keine Migration**, aber

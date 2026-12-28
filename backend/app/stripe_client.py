@@ -8,7 +8,7 @@ from .config import settings
 stripe.api_key = settings.stripe_secret_key
 
 
-def create_checkout_session(user_email: str, user_id: str) -> str:
+def create_checkout_session(user_email: str, user_id: str, language: str = "de") -> str:
     """Erstellt eine Stripe-Checkout-Session für FLEXR Premium.
 
     **Ohne Probezeit.** Bis zum 10.09.2026 wurde hier der Rest eines
@@ -22,10 +22,10 @@ def create_checkout_session(user_email: str, user_id: str) -> str:
         mode="subscription",
         customer_email=user_email,
         line_items=[{"price": settings.stripe_price_id, "quantity": 1}],
-        # FLEXR-Nutzer sind Verbraucher in Österreich; explizit statt "auto",
-        # damit Stripes eigene (bereits EU-konforme) Preis- und Abo-Hinweise
-        # auf der gehosteten Checkout-Seite zuverlässig auf Deutsch stehen.
-        locale="de",
+        # Sprache des Kontos statt "auto": Wer FLEXR auf Englisch liest, soll
+        # auch die Zahlungsseite verstehen; alle anderen bekommen zuverlässig
+        # Deutsch, egal wie der Browser eingestellt ist.
+        locale="en" if language == "en" else "de",
         # Seit dem 15.08.2026 liegt die Web-App unter /app/; an der Wurzel
         # steht die oeffentliche Landingpage. Wer aus dem Checkout
         # zurueckkommt, soll in der App landen, nicht im Marketing.
@@ -36,11 +36,12 @@ def create_checkout_session(user_email: str, user_id: str) -> str:
     return session.url
 
 
-def create_portal_session(stripe_customer_id: str) -> str:
+def create_portal_session(stripe_customer_id: str, language: str = "de") -> str:
     """Erstellt eine Stripe-Billing-Portal-Session, in der Nutzer:innen ihr Abo
     selbst verwalten/kündigen können, und gibt die URL zurück."""
     session = stripe.billing_portal.Session.create(
         customer=stripe_customer_id,
+        locale="en" if language == "en" else "de",
         return_url=f"{settings.frontend_url}/app/",
     )
     return session.url

@@ -50,16 +50,51 @@ os.environ.setdefault("S3_REGION", "auto")
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from app import database
 from app.database import Base, get_db
 from app.main import app
 from app.rate_limit import limiter
 
-engine = create_engine(
+# Normalfall: SQLite im Speicher, schnell und ohne Server. Mit
+# TEST_DATABASE_URL laeuft dieselbe Suite gegen PostgreSQL, die Datenbank des
+# Betriebs (CI-Job "Backend (PostgreSQL)"): SQLite prueft weder Textlaengen
+# noch Fremdschluessel noch Enum-Werte. Alle Tabellen dieser Datenbank werden
+# vor jedem Test geleert - deshalb muss "test" im Namen stehen.
+POSTGRES_URL = os.environ.get("TEST_DATABASE_URL", "")
+
+
+def _postgres_engine():
+    url = make_url(POSTGRES_URL)
+    if "test" not in (url.database or ""):
+        raise RuntimeError("TEST_DATABASE_URL braucht eine Datenbank mit 'test' im Namen.")
+    # Jeder xdist-Prozess bekommt seine eigene Datenbank.
+    name = f"{url.database}_{os.environ.get('PYTEST_XDIST_WORKER', 'einzeln')}"
+    verwaltung = create_engine(url, isolation_level="AUTOCOMMIT", poolclass=NullPool)
+    with verwaltung.connect() as conn:
+        conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    neu = create_engine(url.set(database=name), poolclass=NullPool)
+    Base.metadata.create_all(bind=neu)
+    return neu
+
+
+def _postgres_leeren():
+    """Leeren statt neu anlegen: rund zehnmal schneller. Eine Sitzung, die ein
+    Test offen gelassen hat, hielte die Sperre und liesse TRUNCATE haengen."""
+    tabellen = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            "WHERE datname = current_database() AND pid <> pg_backend_pid()"))
+        conn.execute(text(f"TRUNCATE {tabellen} RESTART IDENTITY CASCADE"))
+
+
+engine = _postgres_engine() if POSTGRES_URL else create_engine(
     "sqlite:///:memory:",
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
@@ -121,7 +156,10 @@ def reset_database():
     from app import gym_geo
     gym_geo._gym_cache["rows"] = None
 
-    Base.metadata.create_all(bind=engine)
+    if POSTGRES_URL:
+        _postgres_leeren()
+    else:
+        Base.metadata.create_all(bind=engine)
     # Gym-Seed: Registrierung validiert gegen die gyms-Tabelle (in Produktion
     # per Migration befüllt, hier minimal für die Testfälle)
     from app.models import Gym, GymStatus
@@ -148,7 +186,8 @@ def reset_database():
     finally:
         db.close()
     yield
-    Base.metadata.drop_all(bind=engine)
+    if not POSTGRES_URL:
+        Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture

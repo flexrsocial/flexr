@@ -88,6 +88,19 @@ def _epoch_us(naive_utc: datetime) -> int:
     return (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
 
 
+def user_id_from_token(token: str) -> Optional[str]:
+    """Konto-ID aus einem gueltigen Nutzer-Token, sonst None.
+
+    Nur zum Zuordnen (rate_limit.konto_schluessel), nicht zum Anmelden: Ob das
+    Konto noch existiert oder gesperrt ist, prueft get_current_user.
+    """
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except JWTError:
+        return None
+    return payload.get("sub") if payload.get("scope") == "user" else None
+
+
 def get_current_user(
     request: Request,
     token: str = Depends(oauth2_scheme),

@@ -6144,6 +6144,68 @@
       ? $(id).style.display !== 'none'
       : $(id).classList.contains('open'));
   }
+  /* ---------- Zurueck-Taste (Browser, Android, Wischgeste) ----------
+     Die App ist eine einzige Seite: Bis zum 28.12.2026 verliess "Zurueck" sie
+     aus jedem Bildschirm heraus. Jetzt liegt genau EIN eigener Eintrag im
+     Verlauf, solange es in der App etwas zum Zurueckgehen gibt (offenes
+     Fenster oder ein Bildschirm aus RUECKWEG). Beim Zurueckgehen faellt er weg,
+     und die App tut, was ihr eigener Zurueck-Knopf taete. Auf der Startseite
+     gibt es ihn nicht - dort verlaesst "Zurueck" die App wie gewohnt. */
+  const klickAuf = (id) => () => $(id).click();
+  const zumSwipen = () => document.querySelector('nav.bottom [data-screen="swipe"]').click();
+  const RUECKWEG = {
+    'screen-onboard': () => {
+      if(regSchritt > 1) document.querySelector(`#screen-onboard .reg-step[data-step="${regSchritt}"] [data-reg-zurueck]`).click();
+      else $('btnGoLogin').click();
+    },
+    'screen-forgot': klickAuf('btnForgotBack'),
+    'screen-reset': klickAuf('btnResetBack'),
+    'screen-matches': zumSwipen,
+    'screen-chats': zumSwipen,
+    'screen-account': zumSwipen,
+    'screen-incoming': klickAuf('btnIncomingBack'),
+    'screen-incoming-profile': klickAuf('btnIncomingProfileBack'),
+    'screen-match-profile': klickAuf('btnMatchProfileBack'),
+    'screen-chat': klickAuf('btnChatBack'),
+    'screen-notifications': klickAuf('btnNotificationsBack'),
+    'screen-privacy': klickAuf('btnPrivacyBack'),
+    'screen-premium': klickAuf('btnPremiumBack'),
+    'screen-verify': klickAuf('btnVerifyBack'),
+    'screen-verify-id': klickAuf('btnVidBack'),
+  };
+  let eigenerRuecksprung = false;
+  function verlaufAbgleichen(){
+    if(eigenerRuecksprung) return;
+    const noetig = !!(obersterDialog() || RUECKWEG[document.body.dataset.screen]);
+    const vorhanden = !!(history.state && history.state.flexrZurueck);
+    if(noetig && !vorhanden) history.pushState({flexrZurueck: true}, '');
+    else if(!noetig && vorhanden){
+      eigenerRuecksprung = true;
+      history.back();
+    }
+  }
+  window.addEventListener('popstate', (e) => {
+    if(eigenerRuecksprung){
+      eigenerRuecksprung = false;
+      verlaufAbgleichen();
+      return;
+    }
+    // Vorwaerts auf den eigenen Eintrag oder Sprungmarke "Zum Inhalt": kein Zurueck.
+    if((e.state && e.state.flexrZurueck) || location.hash === '#main-content'){
+      verlaufAbgleichen();
+      return;
+    }
+    const dialog = obersterDialog();
+    const weg = dialog ? dialog[1] : RUECKWEG[document.body.dataset.screen];
+    if(weg) weg();
+    verlaufAbgleichen();
+  });
+  // Beobachten statt in jede Funktion einbauen, die etwas oeffnet: Neue
+  // Bildschirme und Fenster sind damit von selbst dabei.
+  const verlaufWaechter = new MutationObserver(verlaufAbgleichen);
+  verlaufWaechter.observe(document.body, {attributes: true, attributeFilter: ['data-screen']});
+  DIALOGE.forEach(([id]) => verlaufWaechter.observe($(id), {attributes: true, attributeFilter: ['class', 'style']}));
+
   const dialogFokus = new Map();
   function dialogFokusMerken(id, ziel){
     dialogFokus.set(id, document.activeElement);

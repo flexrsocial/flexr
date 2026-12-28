@@ -19,7 +19,7 @@ from ..models import (
     PhotoStatus,
     User,
 )
-from ..rate_limit import limiter
+from ..rate_limit import konto_schluessel, limiter
 from ..retention import ACCOUNT_GRACE_PERIOD_DAYS
 from ..schemas import (
     AddPhotoRequest,
@@ -311,7 +311,9 @@ def delete_my_account(
 
 
 @router.post("/me/photos/presign", response_model=PresignPhotoResponse)
+@limiter.limit("60/hour", key_func=konto_schluessel)
 def presign_photo_upload(
+    request: Request,
     payload: PresignPhotoRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -374,7 +376,9 @@ def _foto_befund(object_key: str) -> dict:
 
 
 @router.post("/me/photos", response_model=MyProfileOut)
+@limiter.limit("40/hour", key_func=konto_schluessel)
 def add_photo(
+    request: Request,
     payload: AddPhotoRequest,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
@@ -458,7 +462,9 @@ def add_photo(
 
 
 @router.put("/me/photos/order", response_model=MyProfileOut)
+@limiter.limit("60/minute", key_func=konto_schluessel)
 def reorder_photos(
+    request: Request,
     payload: ReorderPhotosRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -506,7 +512,9 @@ def update_notification_settings(
 
 
 @router.delete("/me/photos/{photo_id}", response_model=MyProfileOut)
+@limiter.limit("40/hour", key_func=konto_schluessel)
 def delete_photo(
+    request: Request,
     photo_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
