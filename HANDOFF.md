@@ -1,11 +1,28 @@
 # FLEXR — Handoff für ein anderes Gerät / Claude Code
 
-Stand: **27.12.2026**
+Stand: **28.12.2026**
 
-## 🔴 Sitzung 27.12.2026: Vollaudit (Website + Backend + Admin + Web-App) — NOCH NICHT DEPLOYED
+## Sitzung 27.12.2026: Vollaudit (Website + Backend + Admin + Web-App) — DEPLOYED 28.12.2026
 
-> **Alles ist nach `main` gepusht, aber NICHT auf dem VPS.** Deploy macht der
-> Nutzer am Hauptrechner. Bis dahin läuft in Produktion der Stand von vorher.
+> **Live auf dem VPS seit 28.12.2026, 14:07 Uhr** (Commit `80eccfe`).
+> Keine Migration noetig. Nach dem Deploy geprueft: `/api/health` 200,
+> `/docs`, `/redoc` und `/openapi.json` liefern 404, CORS gibt
+> `http://localhost:5173` nicht mehr frei (`https://flexr.social` schon),
+> alle ausgelieferten Frontend-Dateien pruefsummengleich mit dem Repo,
+> Footer-Links auf "Vertrag widerrufen" / "Withdraw from contract", die
+> § 13a-Pflichtelemente stehen ohne JS im Markup und
+> `GET /api/withdrawal/status` meldet passend `legally_required: true`.
+>
+> **Stolperstein beim Deploy:** `systemctl restart flexr-api` kehrt sofort
+> zurueck, Uvicorn braucht danach aber rund **20 Sekunden** bis
+> "Application startup complete". Ein `curl /api/health` direkt im Anschluss
+> bekommt in diesem Fenster **502** von nginx - das ist kein Fehler, sondern
+> zu frueh gefragt. Entweder kurz warten oder gleich so pruefen:
+>
+> ```bash
+> ssh flexr-vps 'sudo systemctl restart flexr-api'
+> until curl -fsS https://flexr.social/api/health; do sleep 3; done
+> ```
 
 **Umfang:** 4 Module geprüft (40 HTML-Seiten DE/EN, ~14.300 Zeilen Backend,
 `admin.js`, `app/index.html`). Verifikation: **952 Backend-Tests grün**,
