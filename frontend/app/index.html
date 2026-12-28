@@ -4202,6 +4202,9 @@
   // Beta beendet am 07.11.2026 (config.beta_active = False): Leiste und Dialog
   // erscheinen nicht mehr. Markup und Texte bleiben vorerst stehen.
   return;
+  /* eslint-disable no-unreachable -- Absicht: siehe die zwei Zeilen darueber.
+     Der Block bleibt stehen, falls der Hinweis wiederkommt. Nur hier
+     abgeschaltet, im Rest der Datei bleibt die Regel scharf. */
 
   var lastFocus = null;
   function merken(){ try { localStorage.setItem(KEY, '1'); } catch (e) {} }
@@ -4243,6 +4246,7 @@
   }
   bar.hidden = false;
   document.body.classList.add('has-beta-bar');
+  /* eslint-enable no-unreachable */
 })();
 </script>
 

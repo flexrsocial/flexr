@@ -24,6 +24,40 @@ Stand: **28.12.2026**
 > until curl -fsS https://flexr.social/api/health; do sleep 3; done
 > ```
 
+### Nachtrag 28.12.2026: JavaScript-Lint eingerichtet
+
+Das Projekt hatte **keinen** JS-Lint - die CI prueft seit 22.09.2026 nur
+Backend (pytest) und Android (Gradle), das ausgelieferte JavaScript lief
+ungeprueft mit. Jetzt gibt es einen dritten CI-Job "Frontend (ESLint)".
+
+* `package.json` + `package-lock.json` im Wurzelverzeichnis - **nur** fuer das
+  Lint-Werkzeug. Das Frontend hat weiterhin **keinen Build-Schritt**: nginx
+  liefert `frontend/` genau so aus, wie es im Repo steht. `node_modules/` ist
+  neu in `.gitignore`.
+* `eslint.config.mjs` mit `eslint:recommended`. Zwei Besonderheiten dort
+  begruendet: `sourceType: "script"` (nichts hier ist ein ES-Modul) und
+  `eslint-plugin-html`, damit auch die `<script>`-Bloecke **in den
+  HTML-Dateien** geprueft werden - sonst bliebe `frontend/app/index.html`
+  mit ueber 10.000 Zeilen aussen vor, also gerade die wichtigste Datei.
+* Lokal pruefen: `npm ci && npm run lint`.
+
+**Ergebnis des ersten Laufs: keine echten Fehler.** Die 28 Meldungen waren
+16 leere `catch`-Bloecke (durchgehend Absicht - jetzt per
+`no-empty: allowEmptyCatch` erlaubt) und 12x `no-unreachable`, die alle aus
+**einer** bewussten Entscheidung stammen: Der Beta-Hinweis wurde am
+07.11.2026 per vorgezogenem `return;` abgeschaltet, der Block absichtlich
+stehen gelassen. Er ist jetzt in `index.html`, `en/index.html` und
+`app/index.html` mit `eslint-disable no-unreachable` samt Begruendung
+geklammert - **gezielt nur dort**, im Rest der Dateien bleibt die Regel scharf.
+
+Mit ESLint 10 kam eine einzige echte Vereinfachung dazu: `let daten = {}` im
+push-Listener von `sw.js` wurde in beiden try/catch-Zweigen sofort
+ueberschrieben. Kein Fehlverhalten, nur Redundanz - bereinigt.
+
+`CACHE` in `sw.js` bleibt bewusst auf **v82**: An den Shell-Dateien haben sich
+nur Kommentare geaendert, ein Hochzaehlen wuerde allen Besuchern ohne Not den
+Offline-Bestand loeschen.
+
 **Umfang:** 4 Module geprüft (40 HTML-Seiten DE/EN, ~14.300 Zeilen Backend,
 `admin.js`, `app/index.html`). Verifikation: **952 Backend-Tests grün**,
 pyflakes 0 Befunde, Browsertests bei 375/768/1440 px.

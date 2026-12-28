@@ -1656,6 +1656,9 @@ body.has-beta-bar footer{ padding-bottom:110px; }
   // Beta beendet am 07.11.2026 (config.beta_active = False): Leiste und Dialog
   // erscheinen nicht mehr. Markup und Texte bleiben vorerst stehen.
   return;
+  /* eslint-disable no-unreachable -- Absicht: siehe die zwei Zeilen darueber.
+     Der Block bleibt stehen, falls der Hinweis wiederkommt. Nur hier
+     abgeschaltet, im Rest der Datei bleibt die Regel scharf. */
 
   try {
     // Eingeloggte Besucher leitet das Skript weiter oben nach /app/ um. Dort
@@ -1703,6 +1706,7 @@ body.has-beta-bar footer{ padding-bottom:110px; }
   backdrop.addEventListener('click', function(e){
     if (e.target.closest && e.target.closest('a[href*="ios=installieren"]')) merken();
   });
+  /* eslint-enable no-unreachable */
 })();
 </script>
 

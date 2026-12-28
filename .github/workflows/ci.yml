@@ -62,3 +62,19 @@ jobs:
           path: |
             android-native/app/build/reports/
             android-native/app/build/test-results/
+
+  frontend:
+    name: Frontend (ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # npm ci statt npm install: baut streng nach package-lock.json und
+      # schlaegt fehl, wenn beide auseinanderlaufen - in der CI genau richtig.
+      - run: npm ci
+      # Geprueft wird frontend/, inklusive der <script>-Bloecke in den
+      # HTML-Dateien (eslint-plugin-html). Das ist der groessere Teil des
+      # Codes: allein frontend/app/index.html hat ueber 10.000 Zeilen.
+      - run: npm run lint

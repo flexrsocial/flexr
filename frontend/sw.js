@@ -187,6 +187,11 @@
 // (/legal-status.js?v=3, Rechtstexte und App).
 // Dazu ein globaler unhandledrejection-Handler in /app/index.html mit einem
 // neuen Text (common.unexpected) - i18n-app.js auf ?v=54.
+// 28.12.2026: Das Projekt hat jetzt einen ESLint-Lauf in der CI (package.json,
+// eslint.config.mjs). Hier kam dabei nur eine Vereinfachung heraus (siehe
+// `daten` im push-Listener). CACHE bleibt deshalb auf v82: An den Shell-
+// Dateien haben sich nur Kommentare geaendert, und ein Hochzaehlen wuerde
+// allen Besuchern ohne Not den Offline-Bestand loeschen.
 const CACHE = 'flexr-shell-v82';
 // Seit dem 15.08.2026 liegt die App unter /app/, an der Wurzel steht die
 // oeffentliche Landingpage. Beide gehoeren in die Shell: die Landingpage,
@@ -298,7 +303,10 @@ self.addEventListener('fetch', (event) => {
 // Der Server schickt {title, body, target}; target ist einer der Reiter
 // ("chats", "matches", "swipe") und entscheidet, wo ein Tipp landet.
 self.addEventListener('push', (event) => {
-  let daten = {};
+  // Kein Startwert: Beide Zweige des try/catch setzen `daten` ohnehin, ein
+  // vorangestelltes {} waere immer sofort wieder ueberschrieben (ESLint,
+  // no-useless-assignment).
+  let daten;
   try { daten = event.data ? event.data.json() : {}; } catch (e) { daten = {}; }
   const title = daten.title || 'FLEXR';
   event.waitUntil(self.registration.showNotification(title, {

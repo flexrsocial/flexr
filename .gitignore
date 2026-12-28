@@ -59,3 +59,9 @@ backend/.env.test
 release-*/
 instagram/
 /ios-screenshots/
+
+# Lint-Werkzeug fuer frontend/ (package.json, eslint.config.mjs). Das Frontend
+# selbst hat keinen Build-Schritt - node_modules entsteht nur lokal bzw. in der
+# CI und gehoert nicht ins Repo. package-lock.json dagegen schon: npm ci baut
+# danach.
+node_modules/
