@@ -594,7 +594,7 @@
           : '—'
       }</span></div>
       <div class="modal-actions tight">
-        <select id="muteDur">
+        ${u.is_banned ? '' : `<select id="muteDur">
           <option value="h1">1 Stunde</option>
           <option value="h5">5 Stunden</option>
           <option value="h12">12 Stunden</option>
@@ -604,7 +604,7 @@
           <option value="d14">14 Tage</option>
           <option value="d30">30 Tage</option>
         </select>
-        <button class="btn secondary" id="btnMute">Chat sperren</button>
+        <button class="btn secondary" id="btnMute">Chat sperren</button>`}
         ${isMutedNow(u.messaging_muted_until)
           ? `<button class="btn secondary" id="btnUnmute">Sperre aufheben</button>`
           : ''}
@@ -615,7 +615,7 @@
       </div>
     `;
 
-    $('btnMute').addEventListener('click', async () => {
+    $('btnMute')?.addEventListener('click', async () => {
       const val = $('muteDur').value;               // z. B. "h5" oder "d7"
       const n = parseInt(val.slice(1), 10);
       // Art. 17 DSA: ohne Begründung keine Sperre — der Text geht an den Nutzer.
@@ -667,8 +667,10 @@
         const reason = askModerationReason('Kontosperre');
         if(reason === null) return;
         try{
-          await api(`/api/admin/users/${u.id}/ban`, {method: 'POST', body: JSON.stringify({reason})});
-          toast('Nutzer gesperrt.'); closeUserModal(); loadUsers(); loadDashboard();
+          const antwort = await api(`/api/admin/users/${u.id}/ban`, {method: 'POST', body: JSON.stringify({reason})});
+          toast(antwort.subscription_ending === true ? 'Nutzer gesperrt. Das Web-Abo endet mit der bezahlten Periode.'
+            : antwort.subscription_ending === false ? 'Nutzer gesperrt. Stripe war nicht erreichbar – das Abo wird automatisch nachträglich beendet.'
+            : 'Nutzer gesperrt.'); closeUserModal(); loadUsers(); loadDashboard();
         }
         catch(err){ toast(err.message); }
       });

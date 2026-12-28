@@ -849,46 +849,58 @@ def send_payment_failed(
 
 
 def _cancellation_scheduled_html(
-    name: str, access_ends_at: int | None, lang: str = STANDARD
+    name: str, access_ends_at: int | None, lang: str = STANDARD, gesperrt: bool = False
 ) -> str:
-    body = "\n".join([
-        _p(t("cancelled.intro", lang, date=_date_from_unix(access_ends_at, lang))),
-        _p(t("cancelled.undo", lang)),
-    ])
-    return _email_shell(t("cancelled.eyebrow", lang), _greeting_html(name, lang), body, lang=lang)
-
-
-def send_cancellation_scheduled(
-    email: str, name: str, access_ends_at: int | None, lang: str = STANDARD
-) -> bool:
-    body = f"""{_greeting(name, lang)}
-
-{textwrap.fill(t("cancelled.intro", lang, date=_date_from_unix(access_ends_at, lang)), width=76)}
-
-{textwrap.fill(t("cancelled.undo", lang), width=76)}
-
-{t("signoff", lang)}
-"""
-    return send_email(
-        email, t("cancelled.subject", lang), body,
-        _cancellation_scheduled_html(name, access_ends_at, lang),
+    art = ".ban" if gesperrt else ""
+    teile = [_p(t(f"cancelled.intro{art}", lang, date=_date_from_unix(access_ends_at, lang)))]
+    if not gesperrt:
+        teile.append(_p(t("cancelled.undo", lang)))
+    return _email_shell(
+        t(f"cancelled.eyebrow{art}", lang), _greeting_html(name, lang), "\n".join(teile), lang=lang
     )
 
 
-def _subscription_ended_html(name: str, lang: str = STANDARD) -> str:
-    body = _p(t("ended.intro", lang))
-    return _email_shell(t("ended.eyebrow", lang), _greeting_html(name, lang), body, lang=lang)
-
-
-def send_subscription_ended(email: str, name: str, lang: str = STANDARD) -> bool:
+def send_cancellation_scheduled(
+    email: str,
+    name: str,
+    access_ends_at: int | None,
+    lang: str = STANDARD,
+    gesperrt: bool = False,
+) -> bool:
+    """``gesperrt``: Das Abo endet wegen einer Kontosperre, nicht auf Wunsch."""
+    art = ".ban" if gesperrt else ""
+    absaetze = [t(f"cancelled.intro{art}", lang, date=_date_from_unix(access_ends_at, lang))]
+    if not gesperrt:
+        absaetze.append(t("cancelled.undo", lang))
+    text = "\n\n".join(textwrap.fill(absatz, width=76) for absatz in absaetze)
     body = f"""{_greeting(name, lang)}
 
-{textwrap.fill(t("ended.intro", lang), width=76)}
+{text}
 
 {t("signoff", lang)}
 """
     return send_email(
-        email, t("ended.subject", lang), body, _subscription_ended_html(name, lang)
+        email, t(f"cancelled.subject{art}", lang), body,
+        _cancellation_scheduled_html(name, access_ends_at, lang, gesperrt),
+    )
+
+
+def _subscription_ended_html(name: str, lang: str = STANDARD, gesperrt: bool = False) -> str:
+    body = _p(t("ended.intro.ban" if gesperrt else "ended.intro", lang))
+    return _email_shell(t("ended.eyebrow", lang), _greeting_html(name, lang), body, lang=lang)
+
+
+def send_subscription_ended(
+    email: str, name: str, lang: str = STANDARD, gesperrt: bool = False
+) -> bool:
+    body = f"""{_greeting(name, lang)}
+
+{textwrap.fill(t("ended.intro.ban" if gesperrt else "ended.intro", lang), width=76)}
+
+{t("signoff", lang)}
+"""
+    return send_email(
+        email, t("ended.subject", lang), body, _subscription_ended_html(name, lang, gesperrt)
     )
 
 

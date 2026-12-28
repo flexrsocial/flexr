@@ -212,8 +212,8 @@ def purge_stale_verification_uploads(db: Session) -> int:
 
 
 def stripe_abo_auslaufen_lassen(user: User) -> bool:
-    """Ein laufendes Stripe-Abo eines geloeschten Kontos zum Periodenende
-    beenden. ``True``, wenn nichts (mehr) abgebucht wird.
+    """Ein laufendes Stripe-Abo eines geloeschten oder gesperrten Kontos zum
+    Periodenende beenden. ``True``, wenn nichts (mehr) abgebucht wird.
 
     Store-Abos (Google Play, App Store) kann der Server nicht kuendigen - das
     sagt der Loeschdialog der Clients dazu.
@@ -225,9 +225,27 @@ def stripe_abo_auslaufen_lassen(user: User) -> bool:
     try:
         cancel_subscription_at_period_end(user.stripe_subscription_id)
         return True
-    except Exception:  # noqa: BLE001 - jede Stoerung wird gemeldet, keine kippt die Loeschung
+    except Exception:  # noqa: BLE001 - jede Stoerung wird gemeldet, keine kippt Loeschung oder Sperre
         logger.exception("Stripe-Abo von Konto %s nicht beendet", user.id)
         return False
+
+
+def abos_gesperrter_konten_beenden(db: Session) -> int:
+    """Gesperrte Konten zahlen nicht weiter (AGB Punkt 17: Das Abo endet mit
+    der bereits bezahlten Periode).
+
+    Beendet wird schon beim Sperren (routers/admin.py). Dieser Lauf faengt auf,
+    was dort nicht ging: Stripe war gestoert, oder ein vor der Sperre
+    geoeffneter Checkout wurde erst danach bezahlt. Ein schon gekuendigtes Abo
+    noch einmal zu kuendigen aendert bei Stripe nichts. Zurueck kommt die Zahl
+    der Abos, die sich nicht beenden liessen.
+    """
+    gesperrt = db.query(User).filter(
+        User.is_banned.is_(True),
+        User.is_subscribed.is_(True),
+        User.stripe_subscription_id.isnot(None),
+    ).all()
+    return sum(not stripe_abo_auslaufen_lassen(user) for user in gesperrt)
 
 
 def purge_deleted_users(db: Session) -> int:
@@ -499,6 +517,7 @@ def run_all(db: Session) -> dict[str, int]:
         "unmatched_flagged_messages": purge_unmatched_flagged_messages(db),
         "push_tokens": purge_stale_push_tokens(db),
         "restore_keys": purge_restore_keys(db),
+        "banned_subscriptions_open": abos_gesperrter_konten_beenden(db),
     }
 
 
@@ -528,7 +547,10 @@ def main() -> None:
         print(f"{pending} Verifizierungsvorgänge mit fehlgeschlagener Storage-Löschung")
     if konten:
         print(f"{konten} Konten nach Karenzablauf nicht gelöscht - Storage-Objekte noch vorhanden")
-    if pending or konten:
+    abos = result["banned_subscriptions_open"]
+    if abos:
+        print(f"{abos} Stripe-Abos gesperrter Konten nicht beendet - nächster Lauf versucht es erneut")
+    if pending or konten or abos:
         raise SystemExit(1)
 
 

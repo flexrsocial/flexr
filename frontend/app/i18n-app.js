@@ -728,6 +728,20 @@
     'applink.barAria': 'FLEXR-App öffnen',
 
     // ---- Sitzungs- und Serverfehler
+    'err.network': 'Keine Verbindung zu FLEXR. Prüfe dein Internet und versuche es erneut.',
+    'start.eyebrow': 'Keine Verbindung',
+    'start.title': 'FLEXR ist gerade nicht erreichbar',
+    'start.text': 'Du bist weiterhin angemeldet. Sobald du wieder Internet hast, geht es hier weiter.',
+    'start.retry': 'Erneut versuchen',
+    'gym.resultsAria': 'Gefundene Gyms',
+    'photo.add': 'Foto hinzufügen',
+    'photo.moveAria': 'Foto {nr} verschieben (Pfeiltasten)',
+    'photo.enlarge': 'Fotos von {name} vergrößern',
+    'photo.nOf': 'Foto {nr} von {total}',
+    'chats.unreadAria': '{n} ungelesen',
+    'chat.loadFailed': 'Der Chat konnte nicht geladen werden. Wir versuchen es weiter.',
+    'chat.gone': 'Dieses Match gibt es nicht mehr.',
+    'legal.dialogAria': 'Rechtstext',
     'err.session': 'Sitzung abgelaufen. Bitte erneut einloggen.',
     // 'err.trialOver' ist entfallen: Es gibt keinen Probemonat und keine
     // Bezahlwand mehr, der Server sendet nirgends 402.
@@ -1393,6 +1407,20 @@
     'applink.open': 'Open in app',
     'applink.barAria': 'Open the FLEXR app',
 
+    'err.network': 'No connection to FLEXR. Check your internet and try again.',
+    'start.eyebrow': 'No connection',
+    'start.title': 'FLEXR cannot be reached right now',
+    'start.text': 'You are still logged in. This will continue as soon as you are back online.',
+    'start.retry': 'Try again',
+    'gym.resultsAria': 'Gyms found',
+    'photo.add': 'Add photo',
+    'photo.moveAria': 'Move photo {nr} (arrow keys)',
+    'photo.enlarge': 'Enlarge photos of {name}',
+    'photo.nOf': 'Photo {nr} of {total}',
+    'chats.unreadAria': '{n} unread',
+    'chat.loadFailed': 'The chat could not be loaded. We will keep trying.',
+    'chat.gone': 'This match no longer exists.',
+    'legal.dialogAria': 'Legal text',
     'err.session': 'Session expired. Please log in again.',
     // 'err.trialOver' removed - no trial, no paywall, no 402 any more.
     'err.banned': 'Your account has been suspended.',

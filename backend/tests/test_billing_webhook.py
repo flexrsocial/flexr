@@ -429,11 +429,11 @@ def test_vorgemerkte_kuendigung_und_aboende_werden_bestaetigt(client, monkeypatc
     sent = []
     monkeypatch.setattr(
         "app.routers.billing.mailer.send_cancellation_scheduled",
-        lambda *args: sent.append(("scheduled", args)) or True,
+        lambda *args, **_: sent.append(("scheduled", args)) or True,
     )
     monkeypatch.setattr(
         "app.routers.billing.mailer.send_subscription_ended",
-        lambda *args: sent.append(("ended", args)) or True,
+        lambda *args, **_: sent.append(("ended", args)) or True,
     )
 
     _mit_db(lambda db: handle_stripe_event(

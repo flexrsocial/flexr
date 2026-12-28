@@ -10,7 +10,7 @@ import pytest
 import requests
 from sqlalchemy import event
 
-from app import api_i18n, mailer, premium, store_billing, stripe_client
+from app import api_i18n, cleanup, mailer, premium, store_billing, stripe_client
 from app.config import settings
 from app.models import (
     Block,
@@ -395,6 +395,95 @@ def test_bio_laesst_sich_weiter_mit_null_entfernen(client):
     antwort = client.patch("/api/profiles/me", json={"bio": None}, headers=headers)
     assert antwort.status_code == 200
     assert antwort.json()["bio"] is None
+
+
+# ---------------------------------------------------------------------------
+# Kontosperre beendet das Web-Abo
+# ---------------------------------------------------------------------------
+
+
+def _abo_konto(client, db, email):
+    register_user(client, email)
+    user = db.query(User).filter(User.email == email).one()
+    user.is_subscribed, user.stripe_subscription_id = True, "sub_sperre"
+    user.stripe_customer_id = "cus_sperre"
+    db.commit()
+    return user
+
+
+def _entscheidungen(monkeypatch):
+    mails = []
+    monkeypatch.setattr(
+        mailer, "send_moderation_decision",
+        lambda *a, **k: mails.append(" ".join(z for z in (a[4] if len(a) > 4 else None) or [] if z)),
+    )
+    return mails
+
+
+def test_kontosperre_beendet_web_abo_zum_periodenende(client, db, monkeypatch):
+    gekuendigt, mails = [], _entscheidungen(monkeypatch)
+    monkeypatch.setattr(stripe_client, "cancel_subscription_at_period_end", gekuendigt.append)
+    admin, _ = create_admin(client, email="admin-sperre@example.com")
+    user = _abo_konto(client, db, "sperre.abo@example.com")
+
+    antwort = client.post(
+        f"/api/admin/users/{user.id}/ban", headers=admin, json={"reason": "Wiederholte Belästigung"}
+    )
+    assert antwort.status_code == 200
+    assert antwort.json()["subscription_ending"] is True
+    assert gekuendigt == ["sub_sperre"]
+    assert "verlängert sich nicht mehr" in mails[0]
+
+    # Entsperren schaltet die Abbuchung nicht von selbst wieder ein.
+    assert client.post(f"/api/admin/users/{user.id}/unban", headers=admin).status_code == 200
+    assert gekuendigt == ["sub_sperre"]
+    assert "Kündigung in FLEXR" in mails[1]
+
+
+def test_kontosperre_gilt_auch_bei_stripe_stoerung_und_wird_nachgeholt(client, db, monkeypatch):
+    def kaputt(_):
+        raise RuntimeError("Stripe nicht erreichbar")
+
+    _entscheidungen(monkeypatch)
+    monkeypatch.setattr(stripe_client, "cancel_subscription_at_period_end", kaputt)
+    admin, _ = create_admin(client, email="admin-sperre2@example.com")
+    user = _abo_konto(client, db, "sperre.abo2@example.com")
+    antwort = client.post(
+        f"/api/admin/users/{user.id}/ban", headers=admin, json={"reason": "Wiederholte Belästigung"}
+    )
+    assert antwort.json()["is_banned"] is True
+    assert antwort.json()["subscription_ending"] is False
+    assert cleanup.abos_gesperrter_konten_beenden(db) == 1
+
+    gekuendigt = []
+    monkeypatch.setattr(stripe_client, "cancel_subscription_at_period_end", gekuendigt.append)
+    assert cleanup.abos_gesperrter_konten_beenden(db) == 0
+    assert gekuendigt == ["sub_sperre"]
+
+
+def test_kontosperre_ohne_abo_ruft_stripe_nicht(client, db, monkeypatch):
+    aufrufe, mails = [], _entscheidungen(monkeypatch)
+    monkeypatch.setattr(stripe_client, "cancel_subscription_at_period_end", aufrufe.append)
+    admin, _ = create_admin(client, email="admin-sperre3@example.com")
+    register_user(client, "sperre.ohne@example.com")
+    user = db.query(User).filter(User.email == "sperre.ohne@example.com").one()
+    antwort = client.post(
+        f"/api/admin/users/{user.id}/ban", headers=admin, json={"reason": "Wiederholte Belästigung"}
+    )
+    assert antwort.json()["subscription_ending"] is None
+    assert aufrufe == [] and "Abo" not in mails[0]
+
+
+@pytest.mark.parametrize("sprache", ["de", "en"])
+@pytest.mark.parametrize("gesperrt", [True, False])
+def test_abo_mails_versprechen_gesperrten_keinen_zugang(monkeypatch, sprache, gesperrt):
+    raus = []
+    monkeypatch.setattr(mailer, "send_email", lambda an, betreff, text, html: raus.append(text + html) or True)
+    mailer.send_cancellation_scheduled("a@example.com", "A", 1800000000, sprache, gesperrt=gesperrt)
+    mailer.send_subscription_ended("a@example.com", "A", sprache, gesperrt=gesperrt)
+    weiter = {"de": "kostenlos", "en": "for free"}[sprache]
+    assert (weiter in raus[0]) is not gesperrt
+    assert ({"de": "jederzeit wieder", "en": "again at any time"}[sprache] in " ".join(raus[1].split())) is not gesperrt
 
 
 def test_name_ist_einzeilig(client):

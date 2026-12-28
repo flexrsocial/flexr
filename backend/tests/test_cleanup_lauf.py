@@ -19,7 +19,8 @@ def test_run_all_stoesst_alle_fristen_an():
          patch.object(cleanup, "purge_unmatched_flagged_messages", return_value=6) as markiert, \
          patch.object(cleanup, "purge_stale_push_tokens", return_value=7) as tokens, \
          patch.object(cleanup, "purge_unverified_accounts", return_value=8) as ungeprueft, \
-         patch.object(cleanup, "purge_restore_keys", return_value=9) as restore:
+         patch.object(cleanup, "purge_restore_keys", return_value=9) as restore, \
+         patch.object(cleanup, "abos_gesperrter_konten_beenden", return_value=0) as gesperrte_abos:
         assert cleanup.run_all("db") == {
             "deleted_users": 1,
             "unverified_accounts": 8,
@@ -30,8 +31,10 @@ def test_run_all_stoesst_alle_fristen_an():
             "unmatched_flagged_messages": 6,
             "push_tokens": 7,
             "restore_keys": 9,
+            "banned_subscriptions_open": 0,
         }
-    for mock in (konten, aufnahmen, beweise, mitteilungen, fotos, markiert, tokens, ungeprueft, restore):
+    for mock in (konten, aufnahmen, beweise, mitteilungen, fotos, markiert, tokens, ungeprueft, restore,
+                 gesperrte_abos):
         mock.assert_called_once_with("db")
 
 

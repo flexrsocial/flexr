@@ -403,7 +403,7 @@ def handle_stripe_event(event: dict, db: Session) -> None:
                     f"stripe:cancellation-scheduled:{obj.get('id')}:{end_at}",
                     "cancellation_scheduled",
                     lambda: mailer.send_cancellation_scheduled(
-                        user.email, user.name, end_at, user.language
+                        user.email, user.name, end_at, user.language, gesperrt=user.is_banned
                     ),
                 )
         return
@@ -430,7 +430,9 @@ def handle_stripe_event(event: dict, db: Session) -> None:
                 db,
                 _event_object_key(event, obj, "subscription-ended"),
                 "subscription_ended",
-                lambda: mailer.send_subscription_ended(user.email, user.name, user.language),
+                lambda: mailer.send_subscription_ended(
+                    user.email, user.name, user.language, gesperrt=user.is_banned
+                ),
             )
         return
 

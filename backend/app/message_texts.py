@@ -377,6 +377,64 @@ TEXTE: dict[str, dict[str, str]] = {
         "de": 'Du kannst die Kündigung bis dahin in FLEXR unter "Abo verwalten / kündigen" rückgängig machen.',
         "en": "Until then you can undo the cancellation in FLEXR under “Manage / cancel subscription”.",
     },
+    # Kontosperre (seit 28.12.2026): Das Abo endet ohne Zutun des Nutzers, und
+    # einloggen kann er sich nicht - "nutzt FLEXR kostenlos weiter" und "rueck-
+    # gaengig machen" waeren hier falsch.
+    "cancelled.subject.ban": {
+        "de": "Dein FLEXR-Abo verlängert sich nicht mehr",
+        "en": "Your FLEXR subscription will not renew",
+    },
+    "cancelled.eyebrow.ban": {"de": "Abo läuft aus", "en": "Subscription ending"},
+    "cancelled.intro.ban": {
+        "de": (
+            "weil dein Konto gesperrt ist, haben wir dein FLEXR-Premium-Abo zum Ende "
+            "der bereits bezahlten Periode beendet. Es läuft am {date} aus, weitere "
+            "Abbuchungen gibt es nicht."
+        ),
+        "en": (
+            "because your account is blocked, we have ended your FLEXR Premium "
+            "subscription at the end of the period you have already paid for. It "
+            "expires on {date}, and no further payments will be taken."
+        ),
+    },
+    "ended.intro.ban": {
+        "de": "dein FLEXR-Premium-Abo ist beendet. Es erfolgen keine weiteren Abbuchungen.",
+        "en": "your FLEXR Premium subscription has ended. No further payments will be taken.",
+    },
+    "ban.subscription.web": {
+        "de": (
+            "Dein Premium-Abo verlängert sich nicht mehr. Es endet mit der bereits "
+            "bezahlten Periode."
+        ),
+        "en": (
+            "Your Premium subscription will not renew. It ends with the period you "
+            "have already paid for."
+        ),
+    },
+    "ban.subscription.store": {
+        "de": (
+            "Dein Premium-Abo aus dem App Store oder Play Store können wir nicht "
+            "beenden. Kündige es bitte selbst in der Abo-Verwaltung des Stores, sonst "
+            "wird weiter abgebucht."
+        ),
+        "en": (
+            "We cannot end a Premium subscription bought in the App Store or Play "
+            "Store. Please cancel it yourself in the store's subscription settings, "
+            "otherwise you will continue to be charged."
+        ),
+    },
+    "unban.subscription": {
+        "de": (
+            "Dein Premium-Abo läuft wegen der Sperre zum Ende der bezahlten Periode "
+            "aus. Willst du es behalten, nimm die Kündigung in FLEXR unter \"Abo "
+            "verwalten / kündigen\" zurück."
+        ),
+        "en": (
+            "Because of the block, your Premium subscription expires at the end of the "
+            "paid period. If you want to keep it, undo the cancellation in FLEXR under "
+            "“Manage / cancel subscription”."
+        ),
+    },
     "ended.subject": {
         "de": "Dein FLEXR-Abo ist beendet",
         "en": "Your FLEXR subscription has ended",

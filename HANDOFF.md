@@ -2,9 +2,32 @@
 
 Stand: **28.12.2026**
 
-## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 2 (öffentliche Website) — NICHT DEPLOYED
+## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 3 (Web-App) und Abo-Ende bei Kontosperre — DEPLOYED 28.12.2026
 
-> Nur Frontend und Generatoren, kein Neustart noetig. `sw.js` v83, `legal.css`
+> `sw.js` v84, `i18n-app.js` ?v=55, `admin.js` ?v=12. **Keine Migration**, aber
+> Neustart von `flexr-api` noetig. Tests: `test_web_app_audit.py`,
+> `test_audit_dezember.py`.
+
+* **Abo bei Kontosperre**: Eine Sperre laesst das Web-Abo zum Ende des bezahlten
+  Zeitraums auslaufen (AGB Punkt 17). Stoert Stripe, gilt die Sperre trotzdem;
+  `cleanup.abos_gesperrter_konten_beenden` holt es stuendlich nach. Entsperren
+  schaltet die Verlaengerung bewusst nicht wieder ein. Store-Abos kann der
+  Server nicht beenden.
+* **Ausloggen** raeumt alles weg: Passwoerter, Listen, Kamera und den
+  Handy-QR-Code. Der QR des vorigen Kontos wurde sonst dem naechsten gezeigt.
+* **Ohne Netz**: eigener Hinweis mit "Nochmal versuchen" statt Login-Seite;
+  Fehlertexte statt "Failed to fetch".
+* **Verspaetete Antworten** (alte Sitzung, Alterspruefung, Deck, Chat) werden
+  verworfen.
+* **Rechtstext-Links**: ein Zuhoerer am Dokument. Nach dem Uebersetzen verliess
+  ein Tipp sonst die App, die Registrierung war weg.
+* **Tastatur und Vorlesen**: Dialoge mit Fokusfalle und Escape (Liste `DIALOGE`,
+  neue Dialoge dort eintragen), Gym-Suche, Fotos, Listenzeilen; ein h1 je
+  Bildschirm.
+
+## Sitzung 28.12.2026: Zweiter Durchgang, Bereich 2 (öffentliche Website) — DEPLOYED 28.12.2026
+
+> Live als `9ac57a3`. Nur Frontend und Generatoren, kein Neustart noetig. `sw.js` v83, `legal.css`
 > ?v=7, `lang-switch.js` ?v=3, `promo-seal.js` ?v=7.
 
 * **`/en/`**: Vier Staedte standen doppelt. `build-en.py` schloss verschachtelte

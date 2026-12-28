@@ -31,6 +31,7 @@ from ..models import (
     VerificationRequest,
     VerificationStatus,
 )
+from ..message_texts import t
 from ..moderation import apply_restriction, clear_restriction, statement_of_reasons
 from ..rate_limit import limiter
 from ..retention import ACCOUNT_GRACE_PERIOD_DAYS
@@ -628,11 +629,19 @@ def ban_user(
 ):
     """Kontosperre. Die Begründung ist Pflicht — der Betroffene bekommt sie
     beim nächsten Login-Versuch zu sehen (Art. 17 DSA)."""
+    from ..cleanup import stripe_abo_auslaufen_lassen
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(404, "Nutzer nicht gefunden.")
     apply_restriction(user, ModerationAction.ban, payload.reason)
     db.commit()
+    # AGB Punkt 17: Das Premium-Abo endet mit der bereits bezahlten Periode.
+    # Bis zum 28.12.2026 buchte Stripe trotz Sperre weiter ab. Die Sperre gilt
+    # auch, wenn Stripe gerade nicht antwortet - dann holt der stuendliche Lauf
+    # das nach (cleanup.abos_gesperrter_konten_beenden).
+    hat_web_abo = bool(user.is_subscribed and user.stripe_subscription_id)
+    abo_beendet = stripe_abo_auslaufen_lassen(user)
     statement = statement_of_reasons(user, ModerationAction.ban, user.language)
     mailer.send_moderation_decision(
         user.email,
@@ -645,10 +654,18 @@ def ban_user(
             statement.get("automated_detection"),
             statement.get("legal_basis"),
             statement.get("duration"),
+            t("ban.subscription.web", user.language) if hat_web_abo else None,
+            t("ban.subscription.store", user.language) if user.has_store_premium else None,
         ],
         lang=user.language,
     )
-    return {"is_banned": True, "moderation_reason": user.moderation_reason}
+    return {
+        "is_banned": True,
+        "moderation_reason": user.moderation_reason,
+        # False: Stripe war nicht erreichbar, der stuendliche Lauf versucht es
+        # erneut. None: Es gab kein Web-Abo.
+        "subscription_ending": abo_beendet if hat_web_abo else None,
+    }
 
 
 @router.post("/users/{user_id}/unban")
@@ -667,6 +684,10 @@ def unban_user(
         user.name,
         _text(_AUFGEHOBEN, "ban.measure", user.language),
         _text(_AUFGEHOBEN, "ban.summary", user.language),
+        # Die Verlaengerung schalten wir nicht von selbst wieder ein: Eine neue
+        # Abbuchung braucht die Entscheidung des Nutzers.
+        [t("unban.subscription", user.language)]
+        if user.is_subscribed and user.stripe_subscription_id else None,
         appeal=False,
         lang=user.language,
     )

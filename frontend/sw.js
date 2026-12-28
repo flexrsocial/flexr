@@ -195,13 +195,16 @@
 // v83: legal.css ?v=7 (Tippflaechen 44px, Kontraste, dunkle Formularfelder),
 // lang-switch.js ?v=3 (Sprungmarke bleibt beim Umleiten erhalten),
 // promo-seal.js ?v=7 (:hover nur mit Zeiger).
-const CACHE = 'flexr-shell-v83';
+// v84: Web-App-Durchgang: Start ohne Netz meldet nicht mehr ab, Sitzungsreste
+// (Passwortfeld, QR-Code, Listen) werden beim Ausloggen geleert, Dialoge,
+// Gym-Suche, Listen und Fotos mit der Tastatur bedienbar; i18n-app.js ?v=55.
+const CACHE = 'flexr-shell-v84';
 // Seit dem 15.08.2026 liegt die App unter /app/, an der Wurzel steht die
 // oeffentliche Landingpage. Beide gehoeren in die Shell: die Landingpage,
 // weil sie der Einstieg ist, die App, weil sie offline funktionieren soll.
 const SHELL = ['/', '/index.html', '/en/', '/en/index.html',
                '/app/', '/app/index.html',
-               '/lang-switch.js?v=3', '/i18n.js?v=7', '/app/i18n-app.js?v=54', '/promo-seal.js?v=7',
+               '/lang-switch.js?v=3', '/i18n.js?v=7', '/app/i18n-app.js?v=55', '/promo-seal.js?v=7',
                '/manifest.json', '/favicon.ico', '/legal.css?v=7',
                '/fonts/work-sans.woff2?v=1', '/fonts/oswald.woff2?v=1',
                '/icons/icon-192.png?v=4', '/icons/icon-512.png?v=4'];
